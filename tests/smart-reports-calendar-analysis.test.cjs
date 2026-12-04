@@ -5,9 +5,9 @@ const fixture=require('./fixtures/analysis-calendar-v53.json');
 const {featureCapabilities}=require('./helpers/smart-reports-feature-capabilities.cjs');
 const {loadRuntime,makeHass,explicitConfig,delay}=require('./helpers/smart-reports-harness.cjs');
 const clone=x=>JSON.parse(JSON.stringify(x));
-async function setup(response=()=>clone(fixture),config={}) {
+async function setup(response=()=>clone(fixture),config={},timeZone='UTC') {
  const dom=loadRuntime(),w=dom.window,card=w.document.createElement('ha-smart-reports'),listeners=new Set();let removed=0;
- const hass=makeHass({timeZone:'UTC',deferred:{'ha_tools_email/feature_capabilities':()=>featureCapabilities(hass.user.is_admin===true),'ha_tools_email/energy_analysis':m=>Promise.resolve().then(()=>response(m))}});
+ const hass=makeHass({timeZone,deferred:{'ha_tools_email/feature_capabilities':()=>featureCapabilities(hass.user.is_admin===true),'ha_tools_email/energy_analysis':m=>Promise.resolve().then(()=>response(m))}});
  hass.user.is_active=true;hass.connection={connected:true,subscribeMessage:async(fn,m)=>{assert.equal(m.type,'ha_tools_email/subscribe_analysis_updates');listeners.add(fn);return ()=>{listeners.delete(fn);removed++;};}};
  card.setConfig(explicitConfig(config));w.document.body.append(card);card.hass=hass;
  if(card._refreshTimer!==null){w.clearTimeout(card._refreshTimer);card._refreshTimer=null;}
@@ -128,4 +128,57 @@ for(const from of ['week','month','year'])test(`calendar ${from}/year-ago to day
   assert.equal(r.querySelector('[data-analysis-action="comparison"]').value,'previous');
   assert.ok(r.querySelector('[data-analysis-action="anchor"]'),'date remains editable');
  }finally{h.close();}
+});
+
+for(const scenario of ['partial','unmatched','zero','missing'])test(`calendar known-source snapshot keeps the household balance separate: ${scenario}`,async()=>{
+ const h=await setup(()=>{const d=clone(fixture),c=d.comparisons.previous;
+  d.status='partial';d.pricing_status='partial';d.coverage={complete:false,ratio:43/44,expected_source_seconds:3801600,measured_source_seconds:3715200};
+  d.totals={...d.totals,kwh:null,total_cost:null,effective_price:null,measurement_complete:false};
+  d.known_totals={kwh:scenario==='zero'?'0':scenario==='missing'?null:'2064',energy_cost:'1032',variable_cost:'0',usage_cost:scenario==='missing'?null:'1032',fixed_cost:'20',total_cost:scenario==='zero'?'20':scenario==='missing'?null:'1052',effective_price:scenario==='zero'||scenario==='missing'?null:'0.5',currency:'PLN',price_basis:'gross'};
+  d.groups.unmeasured.kwh=null;d.groups.unmeasured.usage_cost=null;d.groups.partition_complete=false;
+  d.known_chart={status:'ready',grain:'hour',timezone:'UTC',coverage_kind:'known_source_readings',bins:d.chart.bins.map(b=>({...b,kwh:scenario==='zero'?'0':scenario==='missing'?null:'86',complete:false,measured_sources:43,expected_sources:44}))};
+  d.chart.bins.forEach(b=>{b.kwh=null;b.complete=false;b.usage_cost=null;});
+  Object.assign(c,{status:'ready',reason:null,comparison_scope:'common_measurements',current_kwh:2064,baseline_kwh:1032,delta_kwh:1032,percent:100});
+  c.chart={status:'ready',reason:null,timezone:'UTC',grain:'hour',comparison_scope:'common_measurements',coverage_kind:'selected_household_comparison_mask',fixed_fee_scope:'household_period_only',reconciles_comparison_energy:scenario!=='unmatched',markers:d.chart.bins.map(b=>({status:'ready',reason:null,current_from:b.from,current_to:b.to,baseline_from:b.from-86400000,baseline_to:b.to-86400000,current_kwh:'86',baseline_kwh:'43',mapping:'common_source_frame_intersection',expected_current_source_seconds:158400,expected_baseline_source_seconds:158400,selected_current_source_seconds:154800,selected_baseline_source_seconds:154800}))};
+  return d;});try{await h.open();const r=h.card.shadowRoot,tiles=r.querySelector('.analysis-tiles'),text=tiles.textContent;
+  assert.match(text,/Known source readings/);assert.match(text,/Known readings cost/);
+  if(scenario==='partial'){assert.match(text,/2[,.\s]?064/);assert.match(tiles.querySelectorAll('.analysis-tile')[1].textContent,/1[,.\s]?032/);assert.doesNotMatch(tiles.querySelectorAll('.analysis-tile')[1].textContent,/1[,.\s]?052/);assert.match(text,/Matched readings/);assert.match(text,/100%/);}
+  if(scenario==='unmatched')assert.match(text,/No comparable baseline/);
+  if(scenario==='zero')assert.match(text,/0(?:\.0)? kWh/);
+  if(scenario==='missing')assert.match(text,/No data/);
+  const flow=r.querySelector('[data-analysis-flow]');if(flow)assert.doesNotMatch(flow.textContent,/2[,.\s]?064/);
+  r.querySelector('[data-analysis-action="section"][data-analysis-value="rates"]').click();const cost=r.querySelector('[data-analysis-rate76-cost]');assert.match(cost.querySelector('h4').textContent,/Known readings with fixed fees/);assert.doesNotMatch(cost.textContent,/Household cost for selected period/);if(scenario==='partial'){assert.match(cost.querySelector('strong').textContent,/1[,.\s]?052/);const rows=[...cost.querySelectorAll('tr')].map(x=>x.textContent);assert.ok(rows.some(x=>/Fixed fees for period/.test(x)&&/20/.test(x)));assert.ok(rows.some(x=>/Known readings cost/.test(x)&&/1[,.\s]?032/.test(x)));assert.ok(rows.some(x=>/Known readings with fixed fees/.test(x)&&/1[,.\s]?052/.test(x)));}
+ }finally{h.close();}
+});
+
+test('calendar renders the native 43/44 synthetic staging projection',async()=>{
+ const projection=require('./fixtures/calendar-known-43-44.json');
+ const h=await setup(()=>{const d=clone(fixture);Object.assign(d,clone(projection));d.status='partial';d.generated_at='2026-11-18T12:00:00+00:00';d.context.measurement_timezone='Europe/Warsaw';d.context.period_kind='day';d.context.comparison_kind='previous';d.groups.partition_complete=false;return d;},{},'Europe/Warsaw');
+ try{await h.open();const r=h.card.shadowRoot,tiles=r.querySelector('.analysis-tiles');assert.ok(tiles);assert.match(tiles.textContent,/Known source readings/);assert.match(tiles.textContent,/2[,.\s]?064/);assert.match(tiles.textContent,/1[,.\s]?032/);assert.match(tiles.textContent,/Matched readings/);assert.match(tiles.textContent,/100%/);assert.equal(r.querySelectorAll('[data-analysis-marker]').length,24);}
+ finally{h.close();}
+});
+
+test('diagnostics show only real gaps and do not change chart or comparison',async()=>{
+ const make=(gap,lang='en')=>()=>{const d=clone(fixture);d.coverage={...d.coverage,complete:!gap,expected_source_seconds:158400,measured_source_seconds:gap?154800:158400};d.configuration_facts={grid_is_devices:gap,private_id:'DO_NOT_SHOW'};if(gap)d.groups.issues=[{reason:'consumption_exceeds_grid_import'}];return d;};
+ const complete=await setup(make(false)),partial=await setup(make(true));
+ try{await complete.open();await partial.open();const a=complete.card.shadowRoot,b=partial.card.shadowRoot;
+  assert.equal(a.querySelector('[data-analysis-diagnostics]'),null);assert.doesNotMatch(a.querySelector('.analysis-period').textContent,/100%/);assert.doesNotMatch(a.querySelector('.analysis-tiles').textContent,/Measurement coverage/);
+  assert.match(b.querySelector('[data-analysis-diagnostics]').textContent,/Missing measurement time.*43.*44.*source hours/);assert.match(b.querySelector('[data-analysis-diagnostics]').textContent,/same sources are configured for grid import and devices/);assert.match(b.querySelector('[data-analysis-diagnostics]').textContent,/Device consumption exceeds grid import/);assert.doesNotMatch(b.textContent,/DO_NOT_SHOW/);
+  assert.equal(a.querySelector('[data-analysis-chart]').innerHTML,b.querySelector('[data-analysis-chart]').innerHTML);
+  for(const section of ['rates','comparison']){a.querySelector(`[data-analysis-action="section"][data-analysis-value="${section}"]`).click();assert.doesNotMatch(a.textContent,/Current coverage|Baseline coverage|Measurement coverage/);assert.doesNotMatch(a.querySelector('[data-analysis-rate76-groups]')?.textContent||'',/100%/);}
+  partial.hass.language='pl';partial.card.hass=partial.hass;assert.match(b.querySelector('[data-analysis-diagnostics]').textContent,/Brakujący czas pomiarów/);
+ }finally{complete.close();partial.close();}
+});
+
+test('a missing grid configuration is shown with retained report values',async()=>{
+ const h=await setup(()=>{const d=clone(fixture);d.configuration_facts={grid_missing:true};return d;});
+ try{await h.open();const root=h.card.shadowRoot;
+  assert.match(root.querySelector('[data-analysis-diagnostics]').textContent,/No grid import meter is configured/);
+  assert.ok(root.querySelector('.analysis-tiles'));
+  assert.ok(root.querySelector('[data-analysis-chart]'));
+ }finally{h.close();}
+});
+
+test('explicit missing-grid error is disclosed without a report',async()=>{
+ const h=await setup(()=>Promise.reject({code:'energy_not_configured'}));try{await h.open();const detail=h.card.shadowRoot.querySelector('[data-analysis-diagnostics]');assert.ok(detail);assert.match(detail.textContent,/No grid import meter is configured/);assert.equal(h.card.shadowRoot.querySelector('.analysis-tiles'),null);}finally{h.close();}
 });

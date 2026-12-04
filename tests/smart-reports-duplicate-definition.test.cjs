@@ -49,3 +49,16 @@ test('an earlier different version is named; the same version loaded twice is si
   assert.deepEqual(same.warnings, []);
   same.dom.window.close();
 });
+
+test('card picker registration tolerates foreign entries and never duplicates the card', () => {
+  const r = runtime("window.customCards = [null, { type: 'ha-smart-reports', name: 'Smart Reports' }];");
+  r.load();
+  const entries = r.dom.window.customCards.filter((card) => card && card.type === 'ha-smart-reports');
+  assert.equal(entries.length, 1);
+  assert.equal(r.dom.window.customCards.length, 2);
+  r.dom.window.close();
+  const fresh = runtime();
+  fresh.load();
+  assert.equal(fresh.dom.window.customCards.filter((card) => card && card.type === 'ha-smart-reports').length, 1);
+  fresh.dom.window.close();
+});

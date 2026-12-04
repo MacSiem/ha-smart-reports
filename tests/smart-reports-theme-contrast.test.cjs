@@ -97,6 +97,12 @@ test('resolved white HA surface keeps all status colors readable even when darkM
   assertReadable(fixture.palette(), LIGHT_SURFACE);
 });
 
+// HA publishes a new themes object whenever the theme or dark mode changes.
+function withNewThemes(hass, patch = {}) {
+  hass.themes = { ...hass.themes, ...patch };
+  return hass;
+}
+
 test('theme changes refresh status contrast when HA reuses the hass object', (t) => {
   const fixture = themeFixture(t, LIGHT_SURFACE);
   fixture.connect();
@@ -104,12 +110,34 @@ test('theme changes refresh status contrast when HA reuses the hass object', (t)
   assertReadable(fixture.palette(), LIGHT_SURFACE);
 
   fixture.setSurface(DARK_SURFACE);
-  fixture.card.hass = fixture.hass;
+  fixture.card.hass = withNewThemes(fixture.hass);
   assertReadable(fixture.palette(), DARK_SURFACE);
 
   fixture.setSurface(LIGHT_SURFACE);
-  fixture.card.hass = fixture.hass;
+  fixture.card.hass = withNewThemes(fixture.hass);
   assertReadable(fixture.palette(), LIGHT_SURFACE);
+});
+
+test('ordinary hass pushes with the same themes object do not read computed styles', (t) => {
+  const fixture = themeFixture(t, DARK_SURFACE);
+  fixture.connect();
+  fixture.card.hass = fixture.hass;
+  assertReadable(fixture.palette(), DARK_SURFACE);
+  const window = fixture.card.ownerDocument.defaultView;
+  const stubbed = window.getComputedStyle;
+  let reads = 0;
+  window.getComputedStyle = (element, pseudo) => { reads += 1; return stubbed(element, pseudo); };
+  t.after(() => { window.getComputedStyle = stubbed; });
+  for (let index = 0; index < 50; index += 1) {
+    fixture.card.hass = { ...fixture.hass, states: { ...fixture.hass.states, [`sensor.unrelated_${index}`]: { state: String(index), attributes: {} } } };
+  }
+  assert.equal(reads, 0, 'state-only pushes must not recompute the theme');
+  assert.ok(fixture.card.classList.contains('bento-dark'), 'theme class is kept between pushes');
+
+  fixture.setSurface(LIGHT_SURFACE);
+  fixture.card.hass = { ...fixture.hass, themes: { ...fixture.hass.themes } };
+  assert.ok(reads > 0, 'a new themes object recomputes the theme');
+  assert.equal(fixture.card.classList.contains('bento-dark'), false);
 });
 
 test('hass assigned before connect uses the inherited HA surface once attached', (t) => {
@@ -136,8 +164,7 @@ test('unreadable surface falls back to the HA dark preference', (t) => {
   fixture.connect();
   fixture.card.hass = fixture.hass;
   assertReadable(fixture.palette(), DARK_SURFACE);
-  fixture.hass.themes.darkMode = false;
-  fixture.card.hass = fixture.hass;
+  fixture.card.hass = withNewThemes(fixture.hass, { darkMode: false });
   assertReadable(fixture.palette(), LIGHT_SURFACE);
 });
 
@@ -159,7 +186,7 @@ test('bright HA primary accent gives export actions a readable foreground after 
   assert.ok(fixture.card.shadowRoot.getElementById('exportJsonBtn'));
 
   fixture.card.style.setProperty('--primary-color', '#17366d');
-  fixture.card.hass = fixture.hass; // HA can reuse the same object.
+  fixture.card.hass = withNewThemes(fixture.hass); // HA can reuse the same hass object.
   const changed = colors();
   assert.equal(changed.fill, '#17366d');
   assert.notEqual(changed.text, first.text, 'foreground follows the new accent');

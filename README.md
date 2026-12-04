@@ -298,6 +298,24 @@ The System tab shows entity/domain counts, unavailable/unknown states and availa
 percentages. These two tabs are current-state summaries; the Energy period
 selector does not change them.
 
+## Automate it
+
+Smart Reports is a dashboard card only. By design it creates no entities,
+services or events and never sends anything on a schedule. For scheduled report
+e-mails, use the [HA Tools Email](https://github.com/MacSiem/ha-tools-email-integration)
+integration:
+
+- Save SMTP settings in **Settings → Devices & services → HA Tools Email →
+  Configure**, then save an `energy_report` or `log_digest` schedule (daily,
+  weekly or monthly) from a compatible Email card or with the
+  `ha_tools_email/set_schedule` websocket command. The integration composes that
+  report itself from Recorder statistics or system logs, without a browser open,
+  so its layout differs from this card.
+- Each saved schedule has its own status sensors, a **Send now** button, an
+  attempt event and a read-only calendar for your own automations.
+- Automations can send their own message with the `ha_tools_email.send` action;
+  `ha_tools_email.test` checks the SMTP settings.
+
 ## Export
 
 Selected-statistics exports are generated locally from the loaded snapshot. Before saving,
@@ -440,9 +458,10 @@ backend requires Home Assistant 2024.7.0 or newer; use current HA Tools Email
 tariffs remain unconfirmed and the card does not guess historical prices.
 
 The Email & Reports bundle also defines `ha-smart-reports`. If both resources
-are registered, the first loaded definition wins for the browser session. The
-copy bundled in Email & Reports 4.9 is labelled 4.3.0 but is not byte-identical
-to this repository's file, so which card you see depends on resource load order.
+are registered, the first loaded definition wins for the browser session.
+Email & Reports 4.9.7 bundles Smart Reports 4.3.2 from this repository; 4.9.6 and
+earlier bundled an older copy labelled 4.3.0 that differs from this file, so
+with those versions the card you see depends on resource load order.
 Keep only one Smart-providing resource, then reload the browser. When another
 definition was loaded first, this file leaves it in place and writes one
 browser-console warning naming both versions. Updating the standalone file alone

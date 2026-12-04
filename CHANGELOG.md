@@ -2,6 +2,13 @@
 
 All notable changes to **Smart Reports** are documented here.
 
+## 4.3.2 (Unreleased)
+
+- The card no longer reads its theme colours on every Home Assistant update. It updates them when you change the theme or dark mode, so busy homes cause less work in the browser.
+- On narrow cards, **Clear search** in the Devices view moves to its own row instead of splitting its words.
+- Calendar reports now include the improvements first shipped in the Smart Reports copy inside HA Tools — Email & Reports 4.9.3–4.9.5: when the household balance is incomplete, available source readings and their usage cost are shown with a matched-readings comparison; known usage costs stay separate from fixed fees; real measurement gaps appear in a discreet data detail without changing chart or comparison values; a missing grid import meter is shown next to the report data that is still available; Calendar CSV and JSON exports keep those known-source readings.
+- The README explains that Smart Reports has no entities by design and how to send scheduled report e-mails with HA Tools Email.
+
 ## 4.3.1 (2026-12-04)
 
 - The energy report no longer reloads Recorder history every few seconds while your home is active. Hourly statistics are read once when a new hour starts and once more a few minutes later, after Home Assistant finishes saving that hour. Changing the period or tab, editing the card, Retry and reconnecting still refresh straight away.

@@ -10,7 +10,7 @@ Smart Reports 4.3 pokazuje energię i koszty z historii Home Assistant, stan aut
 
 Podstawowa karta wymaga Home Assistant 2024.1.0 lub nowszego. Opcjonalny **Kalendarz · Energia HA** korzysta z HA Tools Email 2.4.2 lub nowszego; ten backend wymaga HA 2024.7.0. Sam backend raportów kalendarzowych nie wymaga skonfigurowania SMTP.
 
-Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Kopia w Email & Reports 4.9 ma etykietę 4.3.0, ale nie jest identyczna z plikiem z tego repozytorium; przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
+Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Email & Reports 4.9.7 zawiera Smart Reports 4.3.2 z tego repozytorium; wersje 4.9.6 i starsze zawierały starszą kopię z etykietą 4.3.0, różną od tego pliku. Przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
 
 ## Które narzędzie HA Tools wybrać?
 
@@ -151,3 +151,11 @@ W edytorze ustaw **Początkowy raport** oraz **Otwórz raport**: w tej karcie al
 Administrator może w pełnej karcie użyć **Dodaj do mojego dashboardu**, wybrać istniejący dashboard i widok, obejrzeć podgląd oraz nacisnąć **Dodaj**. Obsługiwane są Sections, Masonry i pusty Panel. Widoki YAML, strategie i zajęty Panel pozostają tylko do odczytu.
 
 **Cofnij** działa do zamknięcia tego okna i przywraca potwierdzoną konfigurację. Nowsza zmiana dashboardu blokuje cofnięcie. Przy niepotwierdzonym zapisie użyj **Sprawdź wynik (tylko odczyt)**; ta operacja nie wysyła kolejnego zapisu.
+
+## Automatyzacja
+
+Smart Reports jest wyłącznie kartą dashboardu. Celowo nie tworzy encji, usług ani zdarzeń i niczego nie wysyła według harmonogramu. Do raportów e-mail wysyłanych automatycznie użyj integracji [HA Tools Email](https://github.com/MacSiem/ha-tools-email-integration):
+
+- Zapisz ustawienia SMTP w **Ustawienia → Urządzenia i usługi → HA Tools Email → Konfiguruj**, a potem zapisz harmonogram `energy_report` albo `log_digest` (dziennie, tygodniowo lub miesięcznie) w zgodnej karcie Email albo poleceniem websocket `ha_tools_email/set_schedule`. Integracja sama składa ten raport ze statystyk Recordera lub logów systemowych, bez otwartej przeglądarki, więc jego układ różni się od tej karty.
+- Każdy zapisany harmonogram ma własne sensory stanu, przycisk **Wyślij teraz**, zdarzenie próby wysyłki i kalendarz tylko do odczytu, których możesz używać we własnych automatyzacjach.
+- Automatyzacje mogą wysłać własną wiadomość akcją `ha_tools_email.send`; `ha_tools_email.test` sprawdza ustawienia SMTP.

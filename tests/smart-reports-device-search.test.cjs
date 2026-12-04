@@ -52,3 +52,12 @@ test('Devices puts search directly after its tabs and keeps the full report behi
   assert.equal(root.querySelector('.device-report-details').open,true);assert.match(root.querySelector('.device-total-note').textContent,/30\.00 kWh/);assert.equal(root.activeElement,root.querySelector('.device-search'));assert.equal(root.activeElement.selectionStart,3);
  }finally{f.card.remove();f.dom.window.close();}
 });
+test('narrow cards wrap Clear search to its own row instead of splitting its words',async()=>{
+ const f=await fixture();try{
+  const css=Array.from(f.card.shadowRoot.querySelectorAll('style'),s=>s.textContent).join('\n');
+  const rule=css.match(/\.device-search-clear\{([^}]*)\}/);assert.ok(rule,'clear button rule exists');
+  assert.match(rule[1],/flex:0 0 auto/,'keeps its natural width; the flex row wraps');
+  assert.match(rule[1],/overflow-wrap:break-word/,'label text never breaks inside a word');
+  assert.match(css,/\.device-search-form\{[^}]*flex-wrap:wrap/);
+ }finally{f.card.remove();f.dom.window.close();}
+});
