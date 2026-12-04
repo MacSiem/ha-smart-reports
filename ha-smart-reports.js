@@ -992,7 +992,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
 
   // END mirror shared/ha-tools-tariff-host.js
 
-  const VERSION = SMART_REPORTS_VERSION;
+  const VERSION = '4.3.1';
   const VALID_PERIODS = new Set(['1d', '7d', '30d']);
   // Recorder long-term statistics are hourly and compiled shortly after each full hour.
   // Background (hass-driven) refreshes reread them once per hour bucket plus one
