@@ -10,7 +10,16 @@ Smart Reports 4.3 pokazuje energię i koszty z historii Home Assistant, stan aut
 
 Podstawowa karta wymaga Home Assistant 2024.1.0 lub nowszego. Opcjonalny **Kalendarz · Energia HA** korzysta z HA Tools Email 2.4.2 lub nowszego; ten backend wymaga HA 2024.7.0. Sam backend raportów kalendarzowych nie wymaga skonfigurowania SMTP.
 
-Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, zaktualizuj go do 4.9 lub nowszego i odśwież przeglądarkę. Oba pakiety dostarczają ten sam komponent Smart Reports; przeglądarka korzysta z pierwszej załadowanej definicji. Zachowaj dotychczasową konfigurację kart i historię Recorder.
+Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Kopia w Email & Reports 4.9 ma etykietę 4.3.0, ale nie jest identyczna z plikiem z tego repozytorium; przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
+
+## Które narzędzie HA Tools wybrać?
+
+| Produkt | Typ w HACS | Do czego służy | Wymaga |
+|---|---|---|---|
+| [Smart Reports](https://github.com/MacSiem/ha-smart-reports) | Dashboard | Automatyzacje, stan systemu i prosty raport energii i kosztów ze statystyk Recordera | Home Assistant 2024.1+; opcjonalny kalendarz i wspólne taryfy korzystają z HA Tools Email |
+| [Energy Optimizer](https://github.com/MacSiem/ha-energy-optimizer) | Dashboard | Analiza energii: podział, taryfy, koszty i raporty; utrzymuje kartę Energy Email | HA Tools Email 2.4+ |
+| [HA Tools — Email & Reports](https://github.com/MacSiem/ha-tools-email-reports) | Dashboard | Karta e-mailowego zestawienia logów; zawiera też kopię karty Smart Reports | HA Tools Email do wysyłki poczty |
+| [HA Tools Email](https://github.com/MacSiem/ha-tools-email-integration) | Integracja | Backend: dane analizy energii, wspólne taryfy, kontrola dostępu, opcjonalna wysyłka SMTP i harmonogramy | Home Assistant 2024.7+ |
 
 ## Pierwszy raport i dwa niezależne źródła
 
