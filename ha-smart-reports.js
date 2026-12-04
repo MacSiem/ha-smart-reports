@@ -1,13 +1,13 @@
 /**
  * Home Assistant Smart Reports Card
  * Recorder-backed energy reports, automation statistics, and system overview.
- * Version: 4.3.0
+ * Version: 4.3.1
  */
 
 (function registerHASmartReports() {
   'use strict';
 
-  const SMART_REPORTS_VERSION = '4.3.0';
+  const SMART_REPORTS_VERSION = '4.3.1';
   const existingSmartReports = customElements.get('ha-smart-reports');
   if (existingSmartReports) {
     // The first definition wins for the browser session. Say so once when another
