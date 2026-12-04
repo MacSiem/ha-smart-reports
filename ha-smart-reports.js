@@ -983,6 +983,12 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
 
   const VERSION = '4.3.0';
   const VALID_PERIODS = new Set(['1d', '7d', '30d']);
+  // Recorder long-term statistics are hourly and compiled shortly after each full hour.
+  // Background (hass-driven) refreshes reread them once per hour bucket plus one
+  // settle read; source preferences and metadata are reused for a short time.
+  const ENERGY_SETTLE_MS = 5 * 60000;
+  const ENERGY_SOURCE_CACHE_MS = 5 * 60000;
+  const ENERGY_SOURCE_CACHE_TYPES = new Set(['energy/get_prefs', 'energy/info', 'recorder/get_statistics_metadata']);
   const ENERGY_UNITS = new Set(['Wh', 'kWh', 'MWh']);
 
   const PL = Object.freeze({
@@ -4025,6 +4031,8 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       this._refreshTimer = null;
       this._refreshThrottleMs = 10000;
       this._lastRefreshStartedAt = 0;
+      this._energyLoadedAt = null;
+      this._energySourceCache = new Map();
       this._energyRequestGeneration = 0;
       this._energyViewState = { status: 'idle' };
       this._now = () => new Date();
@@ -4092,11 +4100,37 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
         this._syncLabels();
         this._syncTabs();
       }
-      if (this._connected && hass) this._scheduleRefresh(false);
+      if (this._connected && hass && this._backgroundRefreshDue()) this._scheduleRefresh(false);
+    }
+
+    _backgroundRefreshDue() {
+      // State changes never reread unchanged hourly Recorder buckets. Explicit actions
+      // (tabs, periods, config, Retry, reconnect) still refresh immediately.
+      if (this._activeTab !== 'energy' || this._analysisMode === 'calendar') return true;
+      const state = this._energyViewState, loadedAt = this._energyLoadedAt;
+      if (!state || !['ready', 'partial', 'no_data'].includes(state.status) || !state.period || !Number.isFinite(loadedAt)) return true;
+      let period;
+      try { period = this._periodDescriptor(); } catch (_) { return true; }
+      if (period.key !== state.period.key || period.start !== state.period.start || period.end !== state.period.end || period.time_zone !== state.period.time_zone) return true;
+      const settledAt = Date.parse(period.end) + ENERGY_SETTLE_MS, now = this._now().getTime();
+      return loadedAt < settledAt && now >= settledAt;
+    }
+
+    _cachedEnergySourceRead(payload, read) {
+      if (!ENERGY_SOURCE_CACHE_TYPES.has(payload?.type)) return read(payload);
+      const key = JSON.stringify(payload), now = this._now().getTime(), hit = this._energySourceCache.get(key);
+      if (hit && now >= hit.at && now - hit.at < ENERGY_SOURCE_CACHE_MS) return hit.value;
+      const value = Promise.resolve().then(() => read(payload)), entry = { at: now, value };
+      this._energySourceCache.set(key, entry);
+      // Failures (including not_found prefs and permission errors) are never reused.
+      value.catch(() => { if (this._energySourceCache.get(key) === entry) this._energySourceCache.delete(key); });
+      return value;
     }
 
     _clearMeasuredEnergySource(allViews = false) {
       this._energyReportConfig = null;
+      this._energyLoadedAt = null;
+      this._energySourceCache.clear();
       this._tariffPricingContext = null;
       this._deviceQuery = '';
       this._costSelectedDay = null;
@@ -4156,6 +4190,7 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       if(initial&&this._simpleReport()){this._simpleFullTab=this._activeTab;if(this._config.show_energy)this._activeTab='energy';}
       this._observeReviewedExportSource();
       this._tariffGuard?.observe();
+      this._energySourceCache.clear();
       if (this._scaffoldRendered) {
         this._syncSupport();
         this._invalidateEnergyRequest();
@@ -4921,20 +4956,21 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       const pairedPeriod = compare ? this._previousPeriodDescriptor(period) : null;
       const current = () => this._isCurrentEnergyRequest(generation) && exportAssociation === this._observeReviewedExportSource() && (!compare || this._tariffGuard.current(ticket));
       const read = payload => compare ? this._tariffGuard.call(ticket, payload) : requestCall.call(requestHass,payload);
+      const sourceRead = payload => this._cachedEnergySourceRead(payload, read), startedAt = this._now().getTime();
       const mode = this._config.energy_source_mode === 'explicit' ? 'explicit' : 'energy_dashboard';
       const previous = this._energyViewState;
       const reportConfig = JSON.stringify([this._config.energy_source_mode, this._config.energy_total_statistics, this._config.energy_device_statistics, this._config.energy_cost_statistics, this._config.energy_entity, this._config.energy_price, this._config.currency, this._config.energy_cost_mode, this._config.tariff_profile, compare]);
       const sameWindow = this._energyReportConfig === reportConfig && previous && ['ready', 'partial', 'no_data'].includes(previous.status) && previous.source_mode === mode && previous.period && previous.period.key === period.key && previous.period.start === period.start && previous.period.end === period.end && previous.period.time_zone === period.time_zone;
       if (!sameWindow) this._setEnergyViewState({ status: 'loading', period, source_mode: mode, total: { value: null, unit: 'kWh', source_statistic_ids: [] }, cost: { value: null, currency: null, method: 'unavailable', rate: null, source_statistic_ids: [], reason: 'loading' }, devices: [], warnings: [] });
       try {
-        const selection = mode === 'explicit' ? this._explicitSources() : await this._dashboardSources(generation, read);
+        const selection = mode === 'explicit' ? this._explicitSources() : await this._dashboardSources(generation, sourceRead);
         if (!selection || !current()) return;
         if (selection.totals.length === 0) {
           this._setEnergyViewState({ status: 'not_configured', period, source_mode: selection.source_mode, total: { value: null, unit: 'kWh', source_statistic_ids: [] }, cost: { value: null, currency: null, method: 'unavailable', rate: null, source_statistic_ids: [], reason: 'not_configured' }, devices: [], total_sources: [], cost_sources: [], warnings: [...(selection.warnings || [])] });
           return;
         }
         const ids = selection.ordered.map((source) => source.statistic_id);
-        const metadataResponse = await read({ type: 'recorder/get_statistics_metadata', statistic_ids: ids });
+        const metadataResponse = await sourceRead({ type: 'recorder/get_statistics_metadata', statistic_ids: ids });
         if (!current()) return;
         const statisticsResponse = new Date(period.end) <= new Date(period.start) ? {} : await read({ type: 'recorder/statistics_during_period', start_time: period.start, end_time: period.end, statistic_ids: ids, period: 'hour', types: ['change'] });
         if (!current()) return;
@@ -4967,6 +5003,7 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
         this._tariffPricingContext = this._config.energy_cost_mode === 'configured_tariff' ? { generation, period, roots: selection.totals, statistics: statisticsById, metadata: metadataById,
           ...(compare ? { selection, pairedPeriod: comparisonDescriptor, priorStatistics } : {}) } : null;
         this._energyReportConfig = reportConfig;
+        this._energyLoadedAt = startedAt;
         this._setEnergyViewState(state);
       } catch (error) {
         if (current()) this._setEnergyViewState(this._errorState(error, period));
@@ -5858,7 +5895,7 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       if (state.status === 'error') {
         const block = this._stateBlock('Couldn’t load energy statistics.', 'The previous period is not shown as current data.', 'error', 'alert');
         const details = document.createElement('details'); const summary = document.createElement('summary'); summary.textContent = this._t('Technical details'); const code = document.createElement('code'); code.textContent = state.code == null ? 'unknown_error' : String(state.code); details.append(summary, code); block.appendChild(details);
-        const retry = document.createElement('button'); retry.type = 'button'; retry.dataset.reportControl = 'retry'; retry.className = 'action'; retry.textContent = this._t('Retry'); retry.addEventListener('click', () => this._scheduleRefresh(true), { once: true }); block.appendChild(retry); container.appendChild(block); return;
+        const retry = document.createElement('button'); retry.type = 'button'; retry.dataset.reportControl = 'retry'; retry.className = 'action'; retry.textContent = this._t('Retry'); retry.addEventListener('click', () => { this._energySourceCache.clear(); this._scheduleRefresh(true); }, { once: true }); block.appendChild(retry); container.appendChild(block); return;
       }
       if (!['ready', 'partial', 'no_data'].includes(state.status)) return;
       const period = state.period || {}; const context = document.createElement('p'); context.className = 'muted report-context';
