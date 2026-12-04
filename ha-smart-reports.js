@@ -7,7 +7,18 @@
 (function registerHASmartReports() {
   'use strict';
 
-  if (customElements.get('ha-smart-reports')) return;
+  const SMART_REPORTS_VERSION = '4.3.0';
+  const existingSmartReports = customElements.get('ha-smart-reports');
+  if (existingSmartReports) {
+    // The first definition wins for the browser session. Say so once when another
+    // resource (for example the Email & Reports bundle) supplied a different build.
+    const other = typeof existingSmartReports.version === 'string' ? existingSmartReports.version : null;
+    if (other !== SMART_REPORTS_VERSION && !window.__haSmartReportsDuplicateWarned) {
+      window.__haSmartReportsDuplicateWarned = true;
+      console.warn(`Smart Reports ${SMART_REPORTS_VERSION} was not loaded: <ha-smart-reports> is already defined by another resource (version ${other || 'unknown, possibly bundled by HA Tools — Email & Reports'}). Keep one Smart Reports resource or update both products, then reload the browser.`);
+    }
+    return;
+  }
 
   // BEGIN mirror shared/ha-tools-energy-tariff.js
 
@@ -981,7 +992,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
 
   // END mirror shared/ha-tools-tariff-host.js
 
-  const VERSION = '4.3.0';
+  const VERSION = SMART_REPORTS_VERSION;
   const VALID_PERIODS = new Set(['1d', '7d', '30d']);
   // Recorder long-term statistics are hourly and compiled shortly after each full hour.
   // Background (hass-driven) refreshes reread them once per hour bucket plus one
@@ -4202,6 +4213,8 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
     getCardSize() { return this._simpleReport()?(this._config.variant==='tile'?1:4):5; }
 
     getGridOptions() { return this._simpleReport()?{columns:this._config.variant==='tile'?6:12,rows:this.getCardSize(),min_rows:1,min_columns:6}:{ columns: 12, min_rows: 3, min_columns: 6 }; }
+
+    static get version() { return VERSION; }
 
     static getStubConfig() { return { title: 'Smart Reports', energy_source_mode: 'dashboard',variant:'compact' }; }
 
