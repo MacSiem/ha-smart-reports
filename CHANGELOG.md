@@ -2,7 +2,7 @@
 
 All notable changes to **Smart Reports** are documented here.
 
-## 4.3.1 (candidate)
+## 4.3.1 (2026-12-04)
 
 - The energy report no longer reloads Recorder history every few seconds while your home is active. Hourly statistics are read once when a new hour starts and once more a few minutes later, after Home Assistant finishes saving that hour. Changing the period or tab, editing the card, Retry and reconnecting still refresh straight away.
 - Energy Dashboard settings and statistic details are reused for a few minutes when you switch periods. They are read again after a user, time zone, tariff or card change, and a failed read is never reused.
