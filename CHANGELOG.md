@@ -2,6 +2,13 @@
 
 All notable changes to **Smart Reports** are documented here.
 
+## 4.3.1 (candidate)
+
+- The energy report no longer reloads Recorder history every few seconds while your home is active. Hourly statistics are read once when a new hour starts and once more a few minutes later, after Home Assistant finishes saving that hour. Changing the period or tab, editing the card, Retry and reconnecting still refresh straight away.
+- Energy Dashboard settings and statistic details are reused for a few minutes when you switch periods. They are read again after a user, time zone, tariff or card change, and a failed read is never reused.
+- If another installed plugin (such as HA Tools — Email & Reports) already provides the Smart Reports card, the browser console now shows one clear warning with both versions instead of silently using the other copy.
+- The README now explains which HA Tools product to use for what, and no longer says the Smart Reports copy inside Email & Reports is identical to this one.
+
 ## [4.3.0] - 2026-10-21
 
 - Add an optional HA Energy calendar report with day, week, month and year periods; selected comparisons, room/floor/device views, measured coverage, historical rates and separate fixed fees use one authorized server snapshot.
