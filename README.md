@@ -14,6 +14,15 @@ Smart Reports is a Lovelace card with three focused views:
 
 Part of the [HA Tools](https://github.com/MacSiem) ecosystem.
 
+### Which HA Tools product do I need?
+
+| Product | HACS type | Use it for | Requires |
+|---|---|---|---|
+| [Smart Reports](https://github.com/MacSiem/ha-smart-reports) | Dashboard | Automations, system health and a simple energy and cost report from Recorder statistics | Home Assistant 2024.1+; optional calendar and shared tariffs use HA Tools Email |
+| [Energy Optimizer](https://github.com/MacSiem/ha-energy-optimizer) | Dashboard | Energy analysis: breakdown, tariffs, costs and reports; maintains the Energy Email card | HA Tools Email 2.4+ |
+| [HA Tools — Email & Reports](https://github.com/MacSiem/ha-tools-email-reports) | Dashboard | Log-digest email card; also bundles a copy of the Smart Reports card | HA Tools Email to send mail |
+| [HA Tools Email](https://github.com/MacSiem/ha-tools-email-integration) | Integration | Backend: energy analysis data, shared tariffs, access checks, optional SMTP sending and schedules | Home Assistant 2024.7+ |
+
 ## Card layouts and dashboard placement
 
 Choose `variant: tile`, `compact` or `full`. Existing cards without the option keep
@@ -431,12 +440,14 @@ backend requires Home Assistant 2024.7.0 or newer; use current HA Tools Email
 tariffs remain unconfirmed and the card does not guess historical prices.
 
 The Email & Reports bundle also defines `ha-smart-reports`. If both resources
-are registered, the first loaded definition wins for the browser session. Update
-both products to versions containing the same Smart source (Smart 4.3.0 and
-Email & Reports 4.9.0), or keep only one
-Smart-providing resource, then reload the browser. Updating the standalone file
-alone cannot replace an older definition already supplied by the bundle. Card
-configuration and Recorder data do not need to be deleted.
+are registered, the first loaded definition wins for the browser session. The
+copy bundled in Email & Reports 4.9 is labelled 4.3.0 but is not byte-identical
+to this repository's file, so which card you see depends on resource load order.
+Keep only one Smart-providing resource, then reload the browser. When another
+definition was loaded first, this file leaves it in place and writes one
+browser-console warning naming both versions. Updating the standalone file alone
+cannot replace a definition already supplied by the bundle. Card configuration
+and Recorder data do not need to be deleted.
 
 ## Privacy and limitations
 
