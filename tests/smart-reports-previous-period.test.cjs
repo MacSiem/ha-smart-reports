@@ -89,7 +89,7 @@ test('missing daily samples are counted, available subset retained, no partial d
 test('incompatible units and currency cannot create percent or monetary zero', async () => {
   for(const [id,unit] of [['sensor.grid_import','m³'],['sensor.money','EUR']]) {
     const f=await fixture({enabled:false});try{f.hass.callWS=((original)=>function(message){if(message.type==='recorder/get_statistics_metadata')return Promise.resolve({'sensor.grid_import':metadata(id==='sensor.grid_import'?unit:'kWh'),'sensor.money':metadata(id==='sensor.money'?unit:'PLN'),'sensor.device':metadata()});return original.call(this,message);})(f.hass.callWS);
-      f.card._config.compare_previous_period=true;await f.card._loadEnergy();const metric=f.card._energyViewState.comparison.metrics[id==='sensor.money'?'cost':'energy'];assert.equal(metric.percent,null);assert.equal(metric.delta,null);
+      f.card._config.compare_previous_period=true;f.card._energySourceCache.clear();await f.card._loadEnergy();const metric=f.card._energyViewState.comparison.metrics[id==='sensor.money'?'cost':'energy'];assert.equal(metric.percent,null);assert.equal(metric.delta,null);
   }finally{f.close();}}
 });
 

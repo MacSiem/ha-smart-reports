@@ -239,6 +239,8 @@ test('disconnect before response prevents DOM mutation', async () => {
 
 test('disconnect clears the single pending refresh timer', async () => {
   const { card, hass, dom } = await mountCard({ hass: successHass(), config: explicitConfig(), throttleMs: 10000 });
+  // A background refresh is due only once the hourly Recorder bucket changes.
+  card._now = () => new Date(FIXED_NOW.getTime() + 3600000);
   card.hass = { ...hass };
   assert.notEqual(card._refreshTimer, null);
   card.remove();
@@ -285,6 +287,7 @@ test('two card instances keep timers and request generations isolated', async ()
 test('rapid hass updates coalesce to one refresh with 10 second throttle', async () => {
   const { card, hass, dom } = await mountCard({ hass: successHass(), config: explicitConfig(), throttleMs: 10000 });
   const before = callsOf(hass, 'recorder/statistics_during_period').length;
+  card._now = () => new Date(FIXED_NOW.getTime() + 3600000);
   card.hass = hass;
   const timer = card._refreshTimer;
   card.hass = hass;
