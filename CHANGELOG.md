@@ -2,7 +2,7 @@
 
 All notable changes to **Smart Reports** are documented here.
 
-## 4.3.2 (Unreleased)
+## 4.3.2 (2026-12-05)
 
 - The card no longer reads its theme colours on every Home Assistant update. It updates them when you change the theme or dark mode, so busy homes cause less work in the browser.
 - When the Energy Dashboard is not configured or a report read fails, the card keeps its message on screen instead of flashing **Loading** on every state change, and checks again at most once a minute. Retry and period changes still reload immediately.
