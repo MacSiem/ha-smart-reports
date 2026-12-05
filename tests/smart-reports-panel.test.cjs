@@ -39,13 +39,13 @@ test('A queued close from the previous dialog cannot close a new request on the 
  const f=await setup({reuseOwner:true});try{const owner=await f.open();owner.querySelector('[data-smart-panel-close]').click();f.card.shadowRoot.querySelector('[data-smart-open]').click();for(let i=0;i<6;i++)await delay();assert.equal(f.requests.length,2);assert.equal(f.requests[1].dialogParams.closed,false);assert.ok(owner.querySelector('dialog[open]'));assert.ok(owner.querySelector('ha-smart-reports'));}finally{f.close();}
 });
 
-for(const native of [true,false])for(const action of ['click','cancel'])test(`Panel ${native?'native':'fallback'} ${action} returns focus to the current source button after a hass refresh`,async()=>{
+for(const native of [true,false])for(const action of ['click','cancel'])test(`Panel ${native?'native':'fallback'} ${action} returns focus to the current source button after the report re-renders`,async()=>{
  const f=await setup({native});try{
   const owner=await f.open(),oldButton=f.card.shadowRoot.querySelector('[data-smart-open]');
-  f.card._refreshThrottleMs=0;f.card.hass={...f.hass};
+  f.card._refreshThrottleMs=0;f.card.hass={...f.hass};f.card._scheduleRefresh(true);
   for(let i=0;i<6;i++)await delay();
   const current=f.card.shadowRoot.querySelector('[data-smart-open]');
-  assert.equal(oldButton.isConnected,false,'ordinary report refresh replaced the opener');assert.notEqual(current,oldButton);
+  assert.equal(oldButton.isConnected,false,'report refresh replaced the opener');assert.notEqual(current,oldButton);
   if(action==='click')owner.querySelector('[data-smart-panel-close]').click();
   else owner.querySelector('dialog').dispatchEvent(new f.w.Event('cancel',{cancelable:true}));
   await afterManager(f.w);assert.equal(f.card.shadowRoot.activeElement,current);
@@ -64,7 +64,7 @@ test('Panel close control occupies its own row above the size-contained report',
 for(const action of ['click','cancel'])test(`Native HA manager ${action} restores the current opener after its own deferred focus handling`,async()=>{
  const f=await setup({managerFocus:true});try{
   const owner=await f.open(),old=f.card.shadowRoot.querySelector('[data-smart-open]');
-  f.card._refreshThrottleMs=0;f.card.hass={...f.hass};for(let i=0;i<6;i++)await delay();
+  f.card._refreshThrottleMs=0;f.card.hass={...f.hass};f.card._scheduleRefresh(true);for(let i=0;i<6;i++)await delay();
   assert.equal(old.isConnected,false);
   if(action==='click')owner.querySelector('[data-smart-panel-close]').click();
   else owner.querySelector('dialog').dispatchEvent(new f.w.Event('cancel',{cancelable:true}));
@@ -75,7 +75,7 @@ for(const action of ['click','cancel'])test(`Native HA manager ${action} restore
 
 for(const change of ['focus','input','route','identity','connection','detach-reattach','new-dialog'])test(`Pending panel focus does not overtake ${change}`,async()=>{
  const f=await setup({managerFocus:true,reuseOwner:true});try{
-  const owner=await f.open();f.card._refreshThrottleMs=0;f.card.hass={...f.hass};for(let i=0;i<6;i++)await delay();
+  const owner=await f.open();f.card._refreshThrottleMs=0;f.card.hass={...f.hass};f.card._scheduleRefresh(true);for(let i=0;i<6;i++)await delay();
   owner.querySelector('[data-smart-panel-close]').click();
   const other=f.w.document.createElement('button');other.textContent='Other destination';f.ha.append(other);
   if(change==='focus')other.focus();

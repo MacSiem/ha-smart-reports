@@ -130,3 +130,50 @@ test('failed source reads are never cached; Retry rereads preferences', async ()
     assert.ok(['ready', 'partial', 'no_data'].includes(f.card._energyViewState.status));
   } finally { f.close(); }
 });
+
+// A card without measurements (Energy not configured, or a read error) must not flash
+// "Loading" on every state push and rechecks the source at most once a minute.
+function watchLoadingBlocks(f) {
+  const seen = { loading: 0 };
+  new f.w.MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType === 1 && /Loading recorder statistics/.test(node.textContent)) seen.loading += 1;
+    }
+  }).observe(f.card.shadowRoot, { childList: true, subtree: true });
+  return seen;
+}
+
+for (const [label, status, makeSource] of [
+  ['Energy not configured', 'not_configured', () => {
+    const hass = makeHass({ prefs: { energy_sources: [], device_consumption: [] }, timeZone: 'UTC', states: { 'sensor.power': { state: '1', attributes: {} } } });
+    hass.connection = { connected: true };
+    return { hass, reads: h => reads({ hass: h }, 'energy/get_prefs') };
+  }],
+  ['preference read error', 'error', () => {
+    const hass = recorderHass(), original = hass.callWS;
+    hass.callWS = function callWS(message) {
+      if (message.type === 'energy/get_prefs') { hass.calls.push(structuredClone(message)); return Promise.reject(Object.assign(new Error('boom'), { code: 'unknown_error' })); }
+      return original.call(this, message);
+    };
+    return { hass, reads: h => reads({ hass: h }, 'energy/get_prefs') };
+  }],
+]) {
+  test(`${label}: state changes keep the message on screen and recheck once a minute`, async () => {
+    const source = makeSource();
+    let loads = 0;
+    const f = await mount({ at: '2026-08-30T12:10:00Z', hass: source.hass });
+    try {
+      assert.equal(f.card._energyViewState.status, status);
+      const original = f.card._loadEnergy.bind(f.card);
+      f.card._loadEnergy = () => { loads += 1; return original(); };
+      const seen = watchLoadingBlocks(f), block = f.card.shadowRoot.querySelector('#content .state');
+      await stateChangesFor(f, 50000);
+      assert.equal(loads, 0, 'no recheck within a minute of the last answer');
+      await stateChangesFor(f, 20000);
+      assert.equal(loads, 1, 'one background recheck after a minute');
+      assert.equal(seen.loading, 0, 'background recheck never shows the loading block');
+      assert.equal(f.card._energyViewState.status, status);
+      if (status === 'not_configured') assert.equal(f.card.shadowRoot.querySelector('#content .state'), block, 'unchanged message keeps its DOM node');
+    } finally { f.close(); }
+  });
+}

@@ -998,6 +998,9 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
   // Background (hass-driven) refreshes reread them once per hour bucket plus one
   // settle read; source preferences and metadata are reused for a short time.
   const ENERGY_SETTLE_MS = 5 * 60000;
+  // Settled states without measurements (Energy not configured, read errors) are
+  // rechecked on state changes at most this often, without a loading flash.
+  const ENERGY_RECHECK_MS = 60000;
   const ENERGY_SOURCE_CACHE_MS = 5 * 60000;
   const ENERGY_SOURCE_CACHE_TYPES = new Set(['energy/get_prefs', 'energy/info', 'recorder/get_statistics_metadata']);
   const ENERGY_UNITS = new Set(['Wh', 'kWh', 'MWh']);
@@ -4068,6 +4071,9 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       this._refreshThrottleMs = 10000;
       this._lastRefreshStartedAt = 0;
       this._energyLoadedAt = null;
+      this._energyCheckedAt = null;
+      this._energyCheckedConfig = null;
+      this._refreshInBackground = false;
       this._energySourceCache = new Map();
       this._energyRequestGeneration = 0;
       this._energyViewState = { status: 'idle' };
@@ -4147,10 +4153,12 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       // (tabs, periods, config, Retry, reconnect) still refresh immediately.
       if (this._activeTab !== 'energy' || this._analysisMode === 'calendar') return true;
       const state = this._energyViewState, loadedAt = this._energyLoadedAt;
-      if (!state || !['ready', 'partial', 'no_data'].includes(state.status) || !state.period || !Number.isFinite(loadedAt)) return true;
+      if (!state || !state.period || ['loading', 'idle'].includes(state.status)) return true;
       let period;
       try { period = this._periodDescriptor(); } catch (_) { return true; }
       if (period.key !== state.period.key || period.start !== state.period.start || period.end !== state.period.end || period.time_zone !== state.period.time_zone) return true;
+      if (!['ready', 'partial', 'no_data'].includes(state.status)) return !Number.isFinite(this._energyCheckedAt) || this._now().getTime() - this._energyCheckedAt >= ENERGY_RECHECK_MS;
+      if (!Number.isFinite(loadedAt)) return true;
       const settledAt = Date.parse(period.end) + ENERGY_SETTLE_MS, now = this._now().getTime();
       return loadedAt < settledAt && now >= settledAt;
     }
@@ -4169,6 +4177,8 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
     _clearMeasuredEnergySource(allViews = false) {
       this._energyReportConfig = null;
       this._energyLoadedAt = null;
+      this._energyCheckedAt = null;
+      this._energyCheckedConfig = null;
       this._energySourceCache.clear();
       this._tariffPricingContext = null;
       this._deviceQuery = '';
@@ -4513,6 +4523,7 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       if (this._refreshTimer !== null) return;
       const elapsed = Date.now() - this._lastRefreshStartedAt;
       const delay = immediate ? 0 : Math.max(0, this._refreshThrottleMs - elapsed);
+      this._refreshInBackground = !immediate;
       this._refreshTimer = setTimeout(() => {
         this._refreshTimer = null;
         this._runRefresh();
@@ -5002,14 +5013,18 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
       const read = payload => compare ? this._tariffGuard.call(ticket, payload) : requestCall.call(requestHass,payload);
       const sourceRead = payload => this._cachedEnergySourceRead(payload, read), startedAt = this._now().getTime();
       const mode = this._config.energy_source_mode === 'explicit' ? 'explicit' : 'energy_dashboard';
-      const previous = this._energyViewState;
+      const previous = this._energyViewState, background = this._refreshInBackground;
+      this._refreshInBackground = false;
       const reportConfig = JSON.stringify([this._config.energy_source_mode, this._config.energy_total_statistics, this._config.energy_device_statistics, this._config.energy_cost_statistics, this._config.energy_entity, this._config.energy_price, this._config.currency, this._config.energy_cost_mode, this._config.tariff_profile, compare]);
       const sameWindow = this._energyReportConfig === reportConfig && previous && ['ready', 'partial', 'no_data'].includes(previous.status) && previous.source_mode === mode && previous.period && previous.period.key === period.key && previous.period.start === period.start && previous.period.end === period.end && previous.period.time_zone === period.time_zone;
-      if (!sameWindow) this._setEnergyViewState({ status: 'loading', period, source_mode: mode, total: { value: null, unit: 'kWh', source_statistic_ids: [] }, cost: { value: null, currency: null, method: 'unavailable', rate: null, source_statistic_ids: [], reason: 'loading' }, devices: [], warnings: [] });
+      // A background recheck of a settled state without data keeps it visible until the answer arrives.
+      const settledRecheck = background && previous && !['ready', 'partial', 'no_data', 'loading', 'idle'].includes(previous.status) && this._energyCheckedConfig === reportConfig && previous.period && previous.period.key === period.key && previous.period.start === period.start && previous.period.end === period.end && previous.period.time_zone === period.time_zone;
+      if (!sameWindow && !settledRecheck) this._setEnergyViewState({ status: 'loading', period, source_mode: mode, total: { value: null, unit: 'kWh', source_statistic_ids: [] }, cost: { value: null, currency: null, method: 'unavailable', rate: null, source_statistic_ids: [], reason: 'loading' }, devices: [], warnings: [] });
       try {
         const selection = mode === 'explicit' ? this._explicitSources() : await this._dashboardSources(generation, sourceRead);
         if (!selection || !current()) return;
         if (selection.totals.length === 0) {
+          this._energyCheckedAt = startedAt; this._energyCheckedConfig = reportConfig;
           this._setEnergyViewState({ status: 'not_configured', period, source_mode: selection.source_mode, total: { value: null, unit: 'kWh', source_statistic_ids: [] }, cost: { value: null, currency: null, method: 'unavailable', rate: null, source_statistic_ids: [], reason: 'not_configured' }, devices: [], total_sources: [], cost_sources: [], warnings: [...(selection.warnings || [])] });
           return;
         }
@@ -5048,9 +5063,10 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
           ...(compare ? { selection, pairedPeriod: comparisonDescriptor, priorStatistics } : {}) } : null;
         this._energyReportConfig = reportConfig;
         this._energyLoadedAt = startedAt;
+        this._energyCheckedAt = startedAt; this._energyCheckedConfig = reportConfig;
         this._setEnergyViewState(state);
       } catch (error) {
-        if (current()) this._setEnergyViewState(this._errorState(error, period));
+        if (current()) { this._energyCheckedAt = startedAt; this._energyCheckedConfig = reportConfig; this._setEnergyViewState(this._errorState(error, period)); }
       }
     }
 

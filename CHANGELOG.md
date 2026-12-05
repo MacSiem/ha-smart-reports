@@ -5,6 +5,7 @@ All notable changes to **Smart Reports** are documented here.
 ## 4.3.2 (Unreleased)
 
 - The card no longer reads its theme colours on every Home Assistant update. It updates them when you change the theme or dark mode, so busy homes cause less work in the browser.
+- When the Energy Dashboard is not configured or a report read fails, the card keeps its message on screen instead of flashing **Loading** on every state change, and checks again at most once a minute. Retry and period changes still reload immediately.
 - On narrow cards, **Clear search** in the Devices view moves to its own row instead of splitting its words.
 - Calendar reports now include the improvements first shipped in the Smart Reports copy inside HA Tools — Email & Reports 4.9.3–4.9.5: when the household balance is incomplete, available source readings and their usage cost are shown with a matched-readings comparison; known usage costs stay separate from fixed fees; real measurement gaps appear in a discreet data detail without changing chart or comparison values; a missing grid import meter is shown next to the report data that is still available; Calendar CSV and JSON exports keep those known-source readings.
 - The README explains that Smart Reports has no entities by design and how to send scheduled report e-mails with HA Tools Email.
