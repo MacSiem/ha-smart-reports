@@ -2,7 +2,7 @@
 
 All notable changes to **Smart Reports** are documented here.
 
-## 4.4.0 (Unreleased)
+## 4.4.0 (2026-12-06)
 
 - New **Button** size (`variant: button`): one 56 px row like a bubble button, with today's energy and cost and the tariff zone, for example "4,5 kWh · 4,94 zł · Taryfa cała doba". The values come from the HA Tools Email energy sensors, in exactly the format of the Energy Optimizer 4.1.0 button, so the two buttons agree side by side. Household members see the same line; the button makes no WebSocket call for it. Without those sensors the button shows the card's own report for its period, or **Unknown**. Tap opens the full report in a window (Esc, Back or Close returns to the button).
 - Sizes, grid and the full-report window come from the shared HA Tools card layout module. Tile can now shrink to three Sections columns and hides its name below 140 px and its icon below 90 px. Compact grows with its content (`rows: auto`). Cards without `variant` keep the earlier full layout and grid.
