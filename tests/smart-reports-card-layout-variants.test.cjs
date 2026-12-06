@@ -240,3 +240,19 @@ test('loading the resource twice does not throw and lists the card once',()=>{
   assert.equal(JSON.stringify(w.customElements.get('ha-smart-reports').getStubConfig()).includes('@'),false);
  }finally{w.close();}
 });
+
+test('tile without its own total shows today from HA Tools Email and follows the sensors; its own total wins',async()=>{
+ const dom=loadRuntime(),w=dom.window;try{
+  const hass=household({language:'en'});const card=mount(w,{variant:'tile'},hass);await delay(30);
+  const root=card.shadowRoot,tile=()=>root.querySelector('[data-smart-simple="tile"]');
+  assert.equal(tile().querySelector('h2').textContent,'Today · Smart Reports');
+  assert.equal(tile().querySelector('[data-smart-import]').textContent,'4.5 kWh · 4.94 PLN');
+  assert.match(root.querySelector('[data-smart-open]').title,/HA Tools Email/);
+  const next=household({language:'en',opts:{kwh:'6.25'}});card.hass=next;
+  assert.equal(tile().querySelector('[data-smart-import]').textContent,'6.3 kWh · 4.94 PLN');
+  const {hass:own}=ownHass();Object.assign(own,{entities:hass.entities,states:{...own.states,...hass.states}});
+  const measured=mount(w,{variant:'tile',...explicitConfig({currency:'PLN',energy_price:2})},own);await settle(measured);await delay(20);
+  assert.match(measured.shadowRoot.querySelector('[data-smart-simple] h2').textContent,/^7 days · /);
+  assert.doesNotMatch(measured.shadowRoot.querySelector('[data-smart-import]').textContent,/4.5 kWh/);
+ }finally{w.close();}
+});

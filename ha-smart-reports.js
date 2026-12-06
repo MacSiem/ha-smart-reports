@@ -4779,6 +4779,11 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         this._syncTabs();
       }
       if (this._connected && hass && this._backgroundRefreshDue()) this._scheduleRefresh(false);
+      // A tile showing today's HA Tools Email energy follows those sensors between report reads.
+      if (this._tileEntityKeyV44 !== undefined && this._scaffoldRendered && this._config.variant === 'tile' && this._simpleReport() && this._activeTab === 'energy' && this._analysisMode !== 'calendar') {
+        const index = smartEnergyEntitiesV44(hass);
+        if (!index?.any || this._entityStateKeyV44(index) !== this._tileEntityKeyV44) this._renderEnergyState();
+      }
     }
 
     _backgroundRefreshDue() {
@@ -4891,6 +4896,11 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     getGridOptions() { return CARD_LAYOUT.cardGridOptions(this._layoutV44 || {variant:null}, SMART_LAYOUT_SPEC, {expanded:this._simpleExpanded === true}); }
 
     // ---- 4.4.0 button size ----------------------------------------------------
+    _entityStateKeyV44(index) {
+      const states = this._hass?.states || {};
+      return SMART_ENERGY_KEYS.map(key => { const state = index[key] ? states[index[key]] : null; return state ? `${state.state}|${state.attributes?.label ?? ''}|${state.attributes?.classification ?? ''}|${state.attributes?.unit_of_measurement ?? ''}` : ''; }).join('\n');
+    }
+
     _buttonEntityWantedV44(hass) {
       return this._config.variant === 'button' && smartEnergyEntitiesV44(hass)?.any === true;
     }
@@ -5026,11 +5036,12 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           .card[data-smart-appearance=pill][data-smart-size=compact]{border-radius:var(--ha-tools-card-radius,28px)}
           .card[data-smart-appearance=flat]{background:var(--ha-tools-card-background,transparent);border:var(--ha-tools-card-border,none);box-shadow:none}
           [data-smart-hide~=icon]>ha-icon,[data-smart-hide~=name]>h2,[data-smart-simple=tile][data-smart-hide~=state] [data-smart-import],[data-smart-simple=compact][data-smart-hide~=state] .smart-simple-status{display:none}
-          [data-smart-simple=tile][data-smart-hide~=icon]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile][data-smart-hide~=icon]>*{grid-column:1}
+          [data-smart-simple=tile][data-smart-hide~=icon]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile][data-smart-hide~=icon]>h2,[data-smart-simple=tile][data-smart-hide~=icon]>[data-smart-import]{grid-column:1}
           [data-smart-simple=tile][data-smart-hide~=name] [data-smart-import]{grid-row:1/3;align-self:center}
           [data-smart-accent=theme]>ha-icon{color:var(--ha-tools-accent,var(--primary-color));background:color-mix(in srgb,var(--ha-tools-accent,var(--primary-color)) 14%,transparent)}
           @container smart-report (max-width:140px){[data-smart-simple=tile]{column-gap:6px;padding:8px 6px}[data-smart-simple=tile] h2{display:none}[data-smart-simple=tile] [data-smart-import]{grid-row:1/3;align-self:center}}
-          @container smart-report (max-width:90px){[data-smart-simple=tile]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile] ha-icon{display:none}[data-smart-simple=tile]>*{grid-column:1}}
+          @container smart-report (max-width:90px){[data-smart-simple=tile]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile] ha-icon{display:none}[data-smart-simple=tile]>h2,[data-smart-simple=tile]>[data-smart-import]{grid-column:1}}
+          .card.smart-simple-card [data-smart-simple=tile]{height:calc(56px - 2 * var(--ha-card-border-width,1px))}
 
         </style>
         <ha-card class="card">
@@ -6642,6 +6653,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         heading.textContent=`${periodText} · ${surfaceName}`;heading.title=heading.textContent;
         primary.textContent=`${brief(energy,'kWh')} · ${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${brief(cost,pl&&currency==='PLN'?'zł':currency)}`;
         primary.title=`${periodText}: ${format(energy,'kWh')} · ${format(cost,currency)}`;status.hidden=true;
+        // 4.4.0: when the own reading has no total, show today's HA Tools Email energy, as the button does.
+        const index=smartEnergyEntitiesV44(this._hass),line=number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
+        this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
+        if(line&&line.state!=='idle'&&/kWh/.test(line.value)){heading.textContent=`${this._t('Today')} · ${surfaceName}`;heading.title=heading.textContent;primary.textContent=line.value;primary.title=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;}
       }
       else{
         section.append(costLine);const delta=document.createElement('p');delta.dataset.smartComparison='';
