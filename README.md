@@ -41,11 +41,14 @@ by entity ID), in the same format as the Energy Optimizer 4.1.0 button:
 **4,5 kWh · 4,94 zł · Taryfa cała doba**. An expensive zone colours it as a
 warning. Household members see the same values; the button makes no WebSocket
 call for them. Without the HA Tools Email sensors the Button shows this card's
-own report for its period, or **Unknown**. A Tile whose own report has no
-complete total shows the same sensors' values for **Today** instead of dashes.
+own report for its period, or **Unknown**. A Tile or Compact whose own report
+has no complete total shows the same sensors' values for today instead of dashes
+(Compact labels them **Today**). Tile uses the Button's name and state colour.
+Below 240 px the Button drops the tariff line; at 140 px or less the Button and
+the Tile show only the energy value, and the cost stays in the tooltip and the
+spoken label.
 Tap opens the full report in a window;
-Esc, Back or Close returns focus to the button. Below 240 px only the main value
-is shown.
+Esc, Back or Close returns focus to the button.
 
 ```yaml
 # Half-width button next to the Energy Optimizer button

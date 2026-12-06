@@ -4647,20 +4647,21 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const zoneLabel = zone ? (typeof zone.attributes?.label === 'string' && zone.attributes.label.trim() ? zone.attributes.label : zone.state) : null;
     const nextRaw = read('energy_next_cheap')?.state;
     const nextCheap = typeof nextRaw === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(nextRaw) && Number.isFinite(Date.parse(nextRaw)) ? nextRaw : null;
-    const parts = [];
-    if (smartNumeric(kwh)) parts.push(`${format.number(kwh,{minimumFractionDigits:1,maximumFractionDigits:1})} kWh`);
-    if (smartNumeric(cost?.state) && typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)) parts.push(format.reportMoney(cost.state,currency));
+    const kwhText = smartNumeric(kwh) ? `${format.number(kwh,{minimumFractionDigits:1,maximumFractionDigits:1})} kWh` : '';
+    const costText = smartNumeric(cost?.state) && typeof currency === 'string' && /^[A-Z]{3}$/.test(currency) ? format.reportMoney(cost.state,currency) : '';
+    const parts = [kwhText, costText].filter(Boolean);
     const secondary = [];
     if (zoneLabel) secondary.push(`${t('Tariff','Taryfa')} ${zoneLabel}`);
     if (classification !== 'cheap' && nextCheap && Date.parse(nextCheap) > Date.now()) secondary.push(`${t('cheap from','tania od')} ${format.clock(nextCheap)}`);
     return {value:parts.length ? parts.join(' · ') : t('Unknown','Brak danych'), secondary:secondary.join(' · '),
-      state:classification === 'expensive' ? 'warn' : parts.length || zoneLabel ? 'ok' : 'idle'};
+      state:classification === 'expensive' ? 'warn' : parts.length || zoneLabel ? 'ok' : 'idle', kwhText, costText};
   };
   // variant: button. In the scaffold (own-analysis) mode the report card stays
   // hidden under the button and only feeds its numbers.
   const SMART_BUTTON_CSS = `:host([data-smart-size=button]){display:block;block-size:100%;min-inline-size:0}
 :host([data-smart-size=button]) ha-card.card{display:none!important}
 [data-smart-button]{block-size:100%}
+@container (max-width:140px){.hat-l[data-variant=button] [data-smart-rest]{display:none}}
 .hat-l[data-state=warn]:not([style*="--hat-l-accent"]),.hat-l[data-state=error]:not([style*="--hat-l-accent"]){background:color-mix(in srgb,var(--hat-l-state) 22%,var(--hat-l-bg))}`;
 
   class HASmartReports extends HTMLElement {
@@ -4779,8 +4780,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         this._syncTabs();
       }
       if (this._connected && hass && this._backgroundRefreshDue()) this._scheduleRefresh(false);
-      // A tile showing today's HA Tools Email energy follows those sensors between report reads.
-      if (this._tileEntityKeyV44 !== undefined && this._scaffoldRendered && this._config.variant === 'tile' && this._simpleReport() && this._activeTab === 'energy' && this._analysisMode !== 'calendar') {
+      // A tile or compact showing today's HA Tools Email energy follows those sensors between report reads.
+      if (this._tileEntityKeyV44 !== undefined && this._scaffoldRendered && ['tile','compact'].includes(this._config.variant) && this._simpleReport() && this._activeTab === 'energy' && this._analysisMode !== 'calendar') {
         const index = smartEnergyEntitiesV44(hass);
         if (!index?.any || this._entityStateKeyV44(index) !== this._tileEntityKeyV44) this._renderEnergyState();
       }
@@ -4965,7 +4966,14 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       let summary = null;
       try { summary = this._smartSummaryV44(); } catch (_) { summary = null; }
       const layout = this._layoutV44 || {variant:'button'};
-      const html = CARD_LAYOUT.renderSummary(layout, summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—', state:'idle'}, smartEscapeV44);
+      let html = CARD_LAYOUT.renderSummary(layout, summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—', state:'idle'}, smartEscapeV44);
+      // Like the tile, a button 140 px wide or less keeps only "5,5 kWh", never a cut "kWh · …"
+      // (below 240 px the module already drops the secondary line); the spoken label stays whole.
+      const value = typeof summary?.value === 'string' ? summary.value : '', cut = value.indexOf(' · ');
+      if (cut > 0 && / kWh$/.test(value.slice(0, cut))) {
+        html = html.replace(`<span class="hat-l-value">${smartEscapeV44(value)}</span>`,
+          `<span class="hat-l-value">${smartEscapeV44(value.slice(0, cut))}<span data-smart-rest>${smartEscapeV44(value.slice(cut))}</span></span>`);
+      }
       if (html !== this._buttonHtmlV44 || !this._unbindButtonV44) {
         const focused = root.activeElement?.hasAttribute?.('data-hat-open');
         this._unbindButtonV44?.();
@@ -5027,7 +5035,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           [data-smart-simple=compact] .smart-simple-status{grid-column:2;grid-row:1;align-self:center;text-align:end}
           [data-smart-simple=compact]>:not(h2):not(.smart-simple-status){grid-column:1/-1}
           [data-smart-simple=tile]{position:relative;height:56px;grid-template-columns:32px minmax(0,1fr);gap:0 8px;padding:8px}
-          [data-smart-simple=tile] ha-icon{grid-column:1;grid-row:1/3;align-self:center;display:flex;align-items:center;justify-content:center;width:32px;height:32px;--mdc-icon-size:20px;border-radius:50%;color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
+          [data-smart-simple=tile] ha-icon{grid-column:1;grid-row:1/3;align-self:center;display:flex;align-items:center;justify-content:center;width:32px;height:32px;--mdc-icon-size:20px;border-radius:50%;color:var(--ha-tools-accent,var(--sr-tile-state));background:color-mix(in srgb,var(--ha-tools-accent,var(--sr-tile-state)) 18%,transparent)}
+          [data-smart-simple=tile]{--sr-tile-state:var(--disabled-text-color,var(--secondary-text-color,#727272))}[data-smart-simple=tile][data-smart-state=ok]{--sr-tile-state:var(--success-color,#43a047)}[data-smart-simple=tile][data-smart-state=warn]{--sr-tile-state:var(--warning-color,#ffa600)}
+          [data-smart-simple=tile][data-smart-state=warn]:not([data-smart-accent]){background:color-mix(in srgb,var(--sr-tile-state) 22%,transparent)}
           [data-smart-simple=tile] h2{grid-column:2;align-self:end;pointer-events:none}
           [data-smart-simple=tile] [data-smart-import]{grid-column:2;font-size:12px;line-height:16px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
           [data-smart-simple=tile] button{position:absolute;inset:0;width:100%;height:100%;min-height:44px;min-width:44px;padding:0;border:0;background:transparent;border-radius:inherit}
@@ -5039,7 +5049,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           [data-smart-simple=tile][data-smart-hide~=icon]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile][data-smart-hide~=icon]>h2,[data-smart-simple=tile][data-smart-hide~=icon]>[data-smart-import]{grid-column:1}
           [data-smart-simple=tile][data-smart-hide~=name] [data-smart-import]{grid-row:1/3;align-self:center}
           [data-smart-accent=theme]>ha-icon{color:var(--ha-tools-accent,var(--primary-color));background:color-mix(in srgb,var(--ha-tools-accent,var(--primary-color)) 14%,transparent)}
-          @container smart-report (max-width:140px){[data-smart-simple=tile]{column-gap:6px;padding:8px 6px}[data-smart-simple=tile] h2{display:none}[data-smart-simple=tile] [data-smart-import]{grid-row:1/3;align-self:center}}
+          @container smart-report (max-width:140px){[data-smart-simple=tile]{column-gap:6px;padding:8px 6px}[data-smart-simple=tile] h2,[data-smart-simple=tile] [data-smart-rest]{display:none}[data-smart-simple=tile] [data-smart-import]{grid-row:1/3;align-self:center}}
           @container smart-report (max-width:90px){[data-smart-simple=tile]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile] ha-icon{display:none}[data-smart-simple=tile]>h2,[data-smart-simple=tile]>[data-smart-import]{grid-column:1}}
           .card.smart-simple-card [data-smart-simple=tile]{height:calc(56px - 2 * var(--ha-card-border-width,1px))}
 
@@ -6650,15 +6660,28 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if(this._config.variant==='tile'){
         const icon=document.createElement('ha-icon');icon.setAttribute('icon',this._layoutV44?.icon||'mdi:chart-box-outline');icon.setAttribute('aria-hidden','true');section.prepend(icon);
         const brief=(v,unit)=>{const n=number(v);return n===null?'—':`${n!==0&&Math.abs(n)<0.01?this._formatReportChange(n).replace(/^\+/,''):this._formatNumber(n,2).replace(/([.,]\d*?[1-9])0+$|[.,]0+$/, '$1')}${unit?' '+unit:''}`;};
-        heading.textContent=`${periodText} · ${surfaceName}`;heading.title=heading.textContent;
-        primary.textContent=`${brief(energy,'kWh')} · ${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${brief(cost,pl&&currency==='PLN'?'zł':currency)}`;
+        // 4.4.0: the tile names itself like the button; the period stays in the tooltip and the spoken description.
+        heading.textContent=surfaceName;heading.title=surfaceName;
+        let lead=brief(energy,'kWh'),rest=`${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${brief(cost,pl&&currency==='PLN'?'zł':currency)}`;
+        let tone=ready&&(number(energy)!==null||number(cost)!==null)?'ok':'idle';
         primary.title=`${periodText}: ${format(energy,'kWh')} · ${format(cost,currency)}`;status.hidden=true;
-        // 4.4.0: when the own reading has no total, show today's HA Tools Email energy, as the button does.
+        // When the own reading has no total, show today's HA Tools Email energy, as the button does.
         const index=smartEnergyEntitiesV44(this._hass),line=number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
         this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
-        if(line&&line.state!=='idle'&&/kWh/.test(line.value)){heading.textContent=`${this._t('Today')} · ${surfaceName}`;heading.title=heading.textContent;primary.textContent=line.value;primary.title=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;}
+        if(line&&line.state!=='idle'&&line.kwhText){lead=line.kwhText;rest=line.costText;tone=line.state;primary.title=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;}
+        // A narrow tile keeps only the kWh part; the cost sits in its own span so the text stays whole.
+        primary.replaceChildren(lead);if(rest){const tail=document.createElement('span');tail.dataset.smartRest='';tail.textContent=` · ${rest}`;primary.append(tail);}
+        section.dataset.smartState=tone;
       }
       else{
+        // 4.4.0: without its own total the compact headline shows today's HA Tools Email values, labelled as today.
+        const index=this._config.variant==='compact'?smartEnergyEntitiesV44(this._hass):null,line=number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
+        this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
+        if(line&&line.state!=='idle'&&(line.kwhText||line.costText)){
+          status.textContent=this._t('Today');primary.textContent=line.kwhText||'—';
+          costLine.textContent=`${t("Today's cost",'Koszt dzisiaj')}: ${line.costText||'—'}`;
+          primary.title=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;
+        }
         section.append(costLine);const delta=document.createElement('p');delta.dataset.smartComparison='';
         delta.textContent=comparison?`${({previous:t('vs previous','vs poprzedni okres'),same_weekday:t('vs same weekday','vs ten sam dzień tyg.'),mean7:t('vs 7-period mean','vs średnia z 7'),year_ago:t('vs year ago','vs ubiegły rok')})[comparison.kind||'previous']}: ${this._formatReportChange(number(comparison.delta))} kWh${number(comparison.percent)===null?'':` (${this._formatReportChange(number(comparison.percent))}%)`}${comparison.scope==='common_measurements'?t(' · common measurements',' · wspólne pomiary'):''}`:t('Previous period: no comparable data','Poprzedni okres: brak porównywalnych danych');section.append(delta);
         const moneyDelta=document.createElement('p');moneyDelta.dataset.smartCostComparison='';

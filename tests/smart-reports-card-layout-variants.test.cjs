@@ -191,7 +191,7 @@ test('tile and compact take the 4.4.0 appearance options; configs without them k
   const root=styled.shadowRoot,card=root.querySelector('.card'),tile=root.querySelector('[data-smart-simple]');
   assert.equal(card.dataset.smartAppearance,'pill');assert.equal(card.dataset.smartSize,'tile');
   assert.equal(tile.dataset.smartHide,'state');assert.equal(tile.dataset.smartAccent,'theme');
-  assert.equal(root.querySelector('ha-icon').getAttribute('icon'),'mdi:flash');assert.match(root.querySelector('[data-smart-simple] h2').textContent,/ · Prąd$/);
+  assert.equal(root.querySelector('ha-icon').getAttribute('icon'),'mdi:flash');assert.equal(root.querySelector('[data-smart-simple] h2').textContent,'Prąd');
   root.querySelector('[data-smart-open]').click();assert.equal(card.hasAttribute('data-smart-appearance'),false,'the expanded full report has no small-card appearance');
   const compact=mount(w,{variant:'compact',appearance:'flat',show_name:false,...explicitConfig()},hass);await delay(20);
   assert.equal(compact.shadowRoot.querySelector('.card').dataset.smartAppearance,'flat');assert.equal(compact.shadowRoot.querySelector('[data-smart-simple]').dataset.smartHide,'name');
@@ -245,14 +245,86 @@ test('tile without its own total shows today from HA Tools Email and follows the
  const dom=loadRuntime(),w=dom.window;try{
   const hass=household({language:'en'});const card=mount(w,{variant:'tile'},hass);await delay(30);
   const root=card.shadowRoot,tile=()=>root.querySelector('[data-smart-simple="tile"]');
-  assert.equal(tile().querySelector('h2').textContent,'Today · Smart Reports');
+  assert.equal(tile().querySelector('h2').textContent,'Smart Reports','the tile is named like the button; today moves to the tooltip');
+  assert.equal(tile().dataset.smartState,'ok');
   assert.equal(tile().querySelector('[data-smart-import]').textContent,'4.5 kWh · 4.94 PLN');
-  assert.match(root.querySelector('[data-smart-open]').title,/HA Tools Email/);
+  assert.match(root.querySelector('[data-smart-open]').title,/^Today: 4\.5 kWh · 4\.94 PLN · Tariff cała doba.* · HA Tools Email$/);
   const next=household({language:'en',opts:{kwh:'6.25'}});card.hass=next;
   assert.equal(tile().querySelector('[data-smart-import]').textContent,'6.3 kWh · 4.94 PLN');
   const {hass:own}=ownHass();Object.assign(own,{entities:hass.entities,states:{...own.states,...hass.states}});
   const measured=mount(w,{variant:'tile',...explicitConfig({currency:'PLN',energy_price:2})},own);await settle(measured);await delay(20);
-  assert.match(measured.shadowRoot.querySelector('[data-smart-simple] h2').textContent,/^7 days · /);
+  assert.equal(measured.shadowRoot.querySelector('[data-smart-simple] h2').textContent,'Smart Reports');
+  assert.match(measured.shadowRoot.querySelector('[data-smart-open]').title,/^7 days: /);
   assert.doesNotMatch(measured.shadowRoot.querySelector('[data-smart-import]').textContent,/4.5 kWh/);
+ }finally{w.close();}
+});
+
+const cssOf=root=>[...root.querySelectorAll('style')].map(style=>style.textContent).join('\n');
+test('narrow tile and narrow button keep only the kWh value; the cost is a separate part, never cut with an ellipsis',async()=>{
+ const dom=loadRuntime(),w=dom.window;try{
+  const tileCard=mount(w,{variant:'tile'},household());await delay(30);
+  const value=tileCard.shadowRoot.querySelector('[data-smart-import]');
+  assert.equal(value.textContent,'4,5 kWh · 4,94 zł','the whole line stays the text and the tooltip source');
+  assert.equal(value.firstChild.nodeType,3);assert.equal(value.firstChild.textContent,'4,5 kWh');
+  assert.equal(value.querySelector('[data-smart-rest]').textContent,' · 4,94 zł');
+  assert.match(cssOf(tileCard.shadowRoot),/@container smart-report \(max-width:140px\)\{[^@]*\[data-smart-simple=tile\] \[data-smart-rest\]\{display:none\}/);
+  const button=mount(w,{variant:'button'},household());await delay(30);
+  const line=button.shadowRoot.querySelector('.hat-l-value');
+  assert.equal(line.textContent,'4,5 kWh · 4,94 zł');assert.equal(line.querySelector('[data-smart-rest]').textContent,' · 4,94 zł');
+  assert.match(button.shadowRoot.querySelector('[data-hat-open]').getAttribute('aria-label'),/^Smart Reports, 4,5 kWh · 4,94 zł, /,'the spoken label keeps the cost');
+  assert.match(cssOf(button.shadowRoot),/@container \(max-width:140px\)\{\.hat-l\[data-variant=button\] \[data-smart-rest\]\{display:none\}\}/);
+  // Without a kWh part there is nothing to split.
+  const empty=mount(w,{variant:'button'},household({opts:{kwh:'unknown',cost:'unknown',label:''}}));await delay(30);
+  assert.equal(empty.shadowRoot.querySelector('[data-smart-rest]'),null);
+  // Own analysis keeps the same rule on the button.
+  const {hass}=ownHass();const own=mount(w,{variant:'button',...explicitConfig({currency:'PLN',energy_price:2})},hass);await settle(own);await delay(20);
+  const ownLine=own.shadowRoot.querySelector('.hat-l-value');assert.match(ownLine.textContent,/^[\d.,]+ kWh · ≈ /);assert.match(ownLine.querySelector('[data-smart-rest]').textContent,/^ · ≈ /);
+ }finally{w.close();}
+});
+
+test('tile and button agree: same name source, same state and state colour, no "Today ·" name prefix',async()=>{
+ const dom=loadRuntime(),w=dom.window;try{
+  for(const [opts,state] of [[{},'ok'],[{classification:'expensive',label:'Szczyt'},'warn']]){
+   const hass=household({opts});
+   const button=mount(w,{variant:'button',name:'Raporty'},hass),tile=mount(w,{variant:'tile',name:'Raporty'},hass);await delay(30);
+   const surface=button.shadowRoot.querySelector('.hat-l'),section=tile.shadowRoot.querySelector('[data-smart-simple]');
+   assert.equal(section.querySelector('h2').textContent,button.shadowRoot.querySelector('.hat-l-name').textContent);
+   assert.equal(section.querySelector('h2').textContent,'Raporty');
+   assert.equal(surface.dataset.state,state);assert.equal(section.dataset.smartState,state);
+  }
+  const plain=mount(w,{variant:'tile'},household());await delay(30);
+  assert.equal(plain.shadowRoot.querySelector('[data-smart-simple] h2').textContent,'Smart Reports');
+  const css=cssOf(plain.shadowRoot);
+  assert.match(css,/\[data-smart-simple=tile\] ha-icon\{[^}]*color:var\(--ha-tools-accent,var\(--sr-tile-state\)\);background:color-mix\(in srgb,var\(--ha-tools-accent,var\(--sr-tile-state\)\) 18%,transparent\)/,'the icon uses the state colour like the button');
+  assert.match(css,/\[data-smart-simple=tile\]\[data-smart-state=ok\]\{--sr-tile-state:var\(--success-color,#43a047\)\}/);
+  assert.match(css,/\[data-smart-simple=tile\]\[data-smart-state=warn\]\{--sr-tile-state:var\(--warning-color,#ffa600\)\}/);
+  assert.doesNotMatch(css,/\[data-smart-simple=tile\] ha-icon\{[^}]*color:var\(--primary-color\)/);
+  // No data from any source: idle, the neutral colour.
+  const none=mount(w,{variant:'tile'},household({opts:{kwh:'unknown',cost:'unknown',label:'',classification:'unknown'}}));await delay(30);
+  assert.equal(none.shadowRoot.querySelector('[data-smart-simple]').dataset.smartState,'idle');
+ }finally{w.close();}
+});
+
+test('compact without its own total shows today from HA Tools Email in the same markup; its own total wins',async()=>{
+ const dom=loadRuntime(),w=dom.window;try{
+  const hass=household();const card=mount(w,{variant:'compact'},hass);await delay(30);
+  const section=()=>card.shadowRoot.querySelector('[data-smart-simple="compact"]');
+  assert.equal(section().querySelector('.smart-simple-status').textContent,'Dzisiaj');
+  assert.equal(section().querySelector('[data-smart-import]').textContent,'4,5 kWh','the same value as the button');
+  assert.equal(section().querySelector('[data-smart-cost]').textContent,'Koszt dzisiaj: 4,94 zł');
+  assert.match(section().querySelector('[data-smart-import]').title,/^Dzisiaj: 4,5 kWh · 4,94 zł · Taryfa cała doba.* · HA Tools Email$/);
+  assert.deepEqual([...section().children].map(node=>node.tagName.toLowerCase()+(node.dataset.smartImport!==undefined?'[import]':'')),['h2','p','strong[import]','span','p','p','ul','button'],'markup and order are unchanged');
+  card.hass=household({opts:{kwh:'7.04',cost:'8.1'}});
+  assert.equal(section().querySelector('[data-smart-import]').textContent,'7,0 kWh');assert.equal(section().querySelector('[data-smart-cost]').textContent,'Koszt dzisiaj: 8,10 zł');
+  // The card's own total wins over the sensors.
+  const {hass:own}=ownHass();const tools=household();Object.assign(own,{entities:tools.entities,states:{...own.states,...tools.states}});
+  const measured=mount(w,{variant:'compact',...explicitConfig({currency:'PLN',energy_price:2})},own);await settle(measured);await delay(20);
+  const m=measured.shadowRoot.querySelector('[data-smart-simple]');
+  assert.notEqual(m.querySelector('[data-smart-import]').textContent,'4,5 kWh');assert.match(m.querySelector('[data-smart-import]').textContent,/kWh$/);
+  assert.equal(m.querySelector('.smart-simple-status').textContent,'7 days');assert.doesNotMatch(m.querySelector('[data-smart-cost]').textContent,/today/i);
+  // No source with data: the dash stays and the period label is unchanged.
+  const empty=mount(w,{variant:'compact'},household({opts:{kwh:'unknown',cost:'unknown',label:'',classification:'unknown'}}));await delay(30);
+  assert.equal(empty.shadowRoot.querySelector('[data-smart-import]').textContent,'—');
+  assert.notEqual(empty.shadowRoot.querySelector('.smart-simple-status').textContent,'Dzisiaj');
  }finally{w.close();}
 });
