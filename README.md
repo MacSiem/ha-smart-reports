@@ -25,12 +25,61 @@ Part of the [HA Tools](https://github.com/MacSiem) ecosystem.
 
 ## Card layouts and dashboard placement
 
-Choose `variant: tile`, `compact` or `full`. Existing cards without the option keep
-Full; the card picker starts with Compact. Tile uses six Sections columns and one
-row; Compact uses twelve columns and up to four rows on a phone. Its energy and
+Choose `variant: button`, `tile`, `compact` or `full`. Existing cards without the
+option keep Full; the card picker starts with Compact. Button and Tile use six
+Sections columns and one row and can shrink to three columns; Compact uses twelve
+columns and grows with its content. Its energy and
 cost changes each retain their own comparison coverage. A small nonzero amount
 is never shortened to zero. Long Tile names are shortened visually; its action
 retains the complete state for assistive technology and the tooltip.
+
+### Button and small sizes
+
+The Button is one row like a bubble button. It shows today's energy and cost and
+the tariff zone from the HA Tools Email energy sensors (found by integration, not
+by entity ID), in the same format as the Energy Optimizer 4.1.0 button:
+**4,5 kWh · 4,94 zł · Taryfa cała doba**. An expensive zone colours it as a
+warning. Household members see the same values; the button makes no WebSocket
+call for them. Without the HA Tools Email sensors the Button shows this card's
+own report for its period, or **Unknown**. Tap opens the full report in a window;
+Esc, Back or Close returns focus to the button. Below 240 px only the main value
+is shown.
+
+```yaml
+# Half-width button next to the Energy Optimizer button
+type: custom:ha-smart-reports
+variant: button
+grid_options:
+  columns: 6
+  rows: 1
+```
+
+```yaml
+# Full-width pill with its own name and icon
+type: custom:ha-smart-reports
+variant: button
+appearance: pill
+name: Raporty
+icon: mdi:chart-box-outline
+grid_options:
+  columns: 12
+  rows: 1
+```
+
+```yaml
+# Tile that opens an energy sensor's details instead of the report
+type: custom:ha-smart-reports
+variant: tile
+tap_target: more-info
+tap_entity: sensor.energy_today  # your HA Tools Email "Energy today" sensor
+```
+
+```yaml
+# Compact without a card background
+type: custom:ha-smart-reports
+variant: compact
+appearance: flat
+```
 
 `default_tab` selects Energy, Automations or System when opening the full report.
 `tap_target: full` expands the same card; `tap_target: panel` opens a full report
@@ -411,8 +460,15 @@ and links to `/config/energy`; it does not guess a sensor.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `variant` | `tile`, `compact`, `full` | `full` (picker: `compact`) | Dashboard layout; omitted keeps the existing full card. |
-| `tap_target` | `full`, `panel` | `full` | Expand this card or open the full report window. |
+| `variant` | `button`, `tile`, `compact`, `full` | `full` (picker: `compact`) | Dashboard layout; omitted keeps the existing full card. |
+| `tap_target` | `full`, `panel`, `more-info`, `navigate` | `full` | Expand this card or open the full report window (the Button always opens the window), show `tap_entity` details, or open `navigation_path`. |
+| `tap_entity` | entity ID | none | Entity for `more-info`. |
+| `navigation_path` | path starting with `/` | none | View for `navigate`. |
+| `hold_action`, `double_tap_action` | `none`, `full`, `more-info`, `navigate` | `none` | Button only. |
+| `appearance` | `card`, `flat`, `pill` | `card` | Button, Tile and Compact background and corners. |
+| `accent` | `state`, `theme` | `state` | Icon colour by state or theme colour. |
+| `icon`, `name` | icon, text | chart icon, title | Small-size icon and name. |
+| `show_icon`, `show_name`, `show_state` | boolean | `true` | Hide parts of the small sizes. |
 | `default_tab` | `energy`, `automations`, `system` | `energy` | Initial full report tab. |
 | `show_help` | boolean | `true` | Show the full-view report help disclosure. |
 | `title` | string | `Smart Reports` | Card heading. |
@@ -434,12 +490,15 @@ The visual editor exposes **Title**, **Currency**, **Source mode**, **Open repor
 in**, **View**, **Initial report**, explicit total/device/cost IDs, **Cost mode**,
 **Flat rate per kWh** and **Show help**. Explicit IDs appear in explicit mode;
 enter one per line or separate them with commas. Existing labels and parent
-relationships are retained when their IDs remain selected.
+relationships are retained when their IDs remain selected. Below them, Home
+Assistant's form adds the report sections (`show_energy`, `show_automations`,
+`show_system`), **Compare with the previous period**, the support link, the
+appearance of the small sizes, hold and double tap for the Button, and the entity
+or path for the tap action. Options left at their default are not written to YAML.
+**View: Unchanged (earlier layout)** removes `variant`, so an existing card,
+including a legacy `compact: true`, returns to its earlier layout.
 
-**Compare previous local-calendar period** is a report control and YAML option.
-`show_energy`, `show_automations`, `show_system`, `show_support` and the
-advanced local `tariff_profile` are YAML options, not extra controls in this
-editor. `default_tab` chooses the initial enabled full-report tab and falls
+The advanced local `tariff_profile` is a YAML option, not an editor control. `default_tab` chooses the initial enabled full-report tab and falls
 back to the first enabled tab when necessary; it does not select Calendar.
 Compact and Tile still show the energy summary when Energy is enabled.
 
@@ -459,7 +518,8 @@ tariffs remain unconfirmed and the card does not guess historical prices.
 
 The Email & Reports bundle also defines `ha-smart-reports`. If both resources
 are registered, the first loaded definition wins for the browser session.
-Email & Reports 4.9.7 bundles Smart Reports 4.3.2 from this repository; 4.9.6 and
+Email & Reports 4.9.7 bundles Smart Reports 4.3.2 from this repository (the Button
+size arrives there with its next update to Smart Reports 4.4.0); 4.9.6 and
 earlier bundled an older copy labelled 4.3.0 that differs from this file, so
 with those versions the card you see depends on resource load order.
 Keep only one Smart-providing resource, then reload the browser. When another

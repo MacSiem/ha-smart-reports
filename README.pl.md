@@ -10,7 +10,7 @@ Smart Reports 4.3 pokazuje energię i koszty z historii Home Assistant, stan aut
 
 Podstawowa karta wymaga Home Assistant 2024.1.0 lub nowszego. Opcjonalny **Kalendarz · Energia HA** korzysta z HA Tools Email 2.4.2 lub nowszego; ten backend wymaga HA 2024.7.0. Sam backend raportów kalendarzowych nie wymaga skonfigurowania SMTP.
 
-Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Email & Reports 4.9.7 zawiera Smart Reports 4.3.2 z tego repozytorium; wersje 4.9.6 i starsze zawierały starszą kopię z etykietą 4.3.0, różną od tego pliku. Przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
+Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Email & Reports 4.9.7 zawiera Smart Reports 4.3.2 z tego repozytorium (rozmiar Przycisk trafi tam razem z aktualizacją do Smart Reports 4.4.0); wersje 4.9.6 i starsze zawierały starszą kopię z etykietą 4.3.0, różną od tego pliku. Przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
 
 ## Które narzędzie HA Tools wybrać?
 
@@ -105,8 +105,8 @@ To konfiguracja istniejącego wariantu. Przy `tap_target: full` raport rozwija s
 | Tytuł / Title | `title` | Tekst / Text | `Smart Reports` |
 | Waluta / Currency | `currency` | Tekst, wymagany dla jawnego szacunku / Text, required for an explicit estimate | Brak jawnej wartości / No explicit value |
 | Tryb źródeł / Source mode | `energy_source_mode` | `dashboard`, `explicit` | `dashboard` |
-| Otwórz raport / Open report in | `tap_target` | `full`, `panel` | `full` |
-| Widok / View | `variant` | `full`, `compact`, `tile` | `full`; wybierak/picker: `compact` |
+| Otwórz raport / Open report in | `tap_target` | `full`, `panel`, `more-info`, `navigate` | `full` |
+| Widok / View | `variant` | brak (dotychczasowy układ) / none (earlier layout), `full`, `compact`, `tile`, `button` | `full`; wybierak/picker: `compact` |
 | Początkowy raport / Initial report | `default_tab` | `energy`, `automations`, `system` | `energy` |
 | Identyfikatory statystyk zużycia / Total statistic IDs | `energy_total_statistics` | Lista identyfikatorów / ID list | `[]` |
 | Identyfikatory statystyk urządzeń / Device statistic IDs | `energy_device_statistics` | Lista ID lub obiektów / ID or object list | `[]` |
@@ -117,7 +117,7 @@ To konfiguracja istniejącego wariantu. Przy `tap_target: full` raport rozwija s
 
 Trzy listy statystyk są widoczne dla trybu `explicit`. Edytor przyjmuje nowe linie lub przecinki i usuwa duplikaty. Zachowuje istniejące etykiety i relacje nadrzędne dla pozostawionych identyfikatorów. / The three statistic lists are shown for `explicit`. The editor accepts newlines or commas, removes duplicates and preserves existing labels and parent relationships for retained IDs.
 
-`compare_previous_period` jest przełącznikiem raportu i opcją YAML, domyślnie `false`. `show_energy`, `show_automations`, `show_system` i `show_support` są opcjami YAML, domyślnie `true`; nie są dodatkowymi polami obecnego edytora. Wyłączenie wszystkich trzech zakładek pokazuje komunikat konfiguracyjny i zatrzymuje odczyty danych HA. / `compare_previous_period` is a report control and YAML option, default `false`. `show_energy`, `show_automations`, `show_system` and `show_support` are YAML options, default `true`, not additional fields in the current editor. Disabling all three report tabs shows a configuration message and stops HA data reads.
+Pod tymi polami formularz Home Assistant dodaje sekcje raportu (`show_energy`, `show_automations`, `show_system`, domyślnie `true`), **Porównaj z poprzednim okresem** (`compare_previous_period`, domyślnie `false`), link wsparcia (`show_support`), wygląd małych rozmiarów, przytrzymanie i podwójne dotknięcie Przycisku oraz encję lub ścieżkę akcji dotknięcia. Wartości domyślne nie trafiają do YAML. **Widok: Bez zmian (dotychczasowy układ)** usuwa `variant`, więc istniejąca karta, także ze starszym `compact: true`, wraca do poprzedniego układu. Wyłączenie wszystkich trzech zakładek pokazuje komunikat konfiguracyjny i zatrzymuje odczyty danych HA. / Below these fields Home Assistant's form adds the report sections, **Compare with the previous period**, the support link, small-size appearance, Button hold and double tap, and the tap entity or path. Defaults are not written to YAML. **View: Unchanged (earlier layout)** removes `variant`. Disabling all three report tabs shows a configuration message and stops HA data reads.
 
 Starszy alias `compact: true` wybiera Compact, jeżeli nie podano poprawnego `variant`. `energy_entity` pozostaje pojedynczym źródłem sumy tylko w trybie explicit z pustą listą sum. Nie dodano ich do przykładów nowej konfiguracji. / The legacy `compact: true` alias selects Compact when no valid `variant` is supplied. `energy_entity` remains a single total-source alias only in explicit mode with an empty total list. New configuration examples do not need these aliases.
 
@@ -144,7 +144,39 @@ Porównanie całych okresów i porównanie wspólnych pomiarów mogą mieć ró�
 
 ## Warianty i dodawanie do dashboardu
 
-**Kafelek** jest pojedynczym wejściem do raportu. **Skrót** pokazuje najważniejsze wartości i przycisk otwarcia. **Pełny** zachowuje wszystkie widoki, dane i opcjonalną pomoc.
+**Przycisk** to jeden wiersz jak przycisk bubble. **Kafelek** jest pojedynczym wejściem do raportu. **Skrót** pokazuje najważniejsze wartości i przycisk otwarcia. **Pełny** zachowuje wszystkie widoki, dane i opcjonalną pomoc. Przycisk i Kafelek zajmują sześć kolumn Sections i jeden wiersz, a mogą zwęzić się do trzech kolumn. Skrót ma dwanaście kolumn i wysokość dopasowaną do treści. Karta bez `variant` zachowuje dotychczasowy pełny układ.
+
+Przycisk pokazuje dzisiejszą energię i koszt oraz strefę taryfy z czujników energii HA Tools Email (wyszukiwanych po integracji, nie po identyfikatorze encji), w tym samym formacie co przycisk Energy Optimizer 4.1.0: **4,5 kWh · 4,94 zł · Taryfa cała doba**. Droga strefa oznacza stan ostrzeżenia. Domownicy widzą te same wartości, a przycisk nie wykonuje dla nich żadnego wywołania WebSocket. Bez czujników HA Tools Email Przycisk pokazuje wynik własnego raportu karty dla jej okresu albo **Brak danych**. Dotknięcie otwiera pełny raport w oknie; Esc, Wstecz lub Zamknij wraca do przycisku. Poniżej 240 px widać tylko główną wartość.
+
+```yaml
+# Przycisk na pół szerokości obok przycisku Energy Optimizer
+type: custom:ha-smart-reports
+variant: button
+grid_options:
+  columns: 6
+  rows: 1
+```
+
+```yaml
+# Pigułka na całą szerokość z własną nazwą
+type: custom:ha-smart-reports
+variant: button
+appearance: pill
+name: Raporty
+grid_options:
+  columns: 12
+  rows: 1
+```
+
+```yaml
+# Kafelek otwierający szczegóły czujnika energii zamiast raportu
+type: custom:ha-smart-reports
+variant: tile
+tap_target: more-info
+tap_entity: sensor.energy_today  # czujnik „Energia dziś” z HA Tools Email
+```
+
+Kafelek i Skrót przyjmują też `appearance` (`card`, `flat`, `pill`), `accent`, `icon`, `name`, `show_icon`, `show_name` i `show_state`. Nieprawidłowe wartości tych nowych opcji kończą się komunikatem; wartości akceptowane przez wcześniejszą wersję działają jak dotąd.
 
 W edytorze ustaw **Początkowy raport** oraz **Otwórz raport**: w tej karcie albo w pełnym oknie. Zamknięcie okna lub powrót ze szczegółów przywraca fokus do przycisku otwarcia. Zmiana wariantu nie usuwa pozostałych ustawień karty.
 
