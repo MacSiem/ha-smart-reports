@@ -20,7 +20,8 @@ test('old cards retain full view; picker creates compact and an explicit default
  }finally{f.close();}
 });
 test('tile and compact advertise native Sections sizes',async()=>{
- for(const [variant,columns,rows] of [['tile',6,1],['compact',12,4]]){const f=await setup({variant});try{const g=f.card.getGridOptions();assert.equal(g.columns,columns);assert.equal(g.rows,rows);assert.equal(f.card.getCardSize(),rows);}finally{f.close();}}
+ // 4.4.0: the shared layout grid. Tile may shrink to 3 columns; compact grows with its content.
+ for(const [variant,columns,rows,size,min] of [['tile',6,1,1,3],['compact',12,'auto',4,6]]){const f=await setup({variant});try{const g=f.card.getGridOptions();assert.equal(g.columns,columns);assert.equal(g.rows,rows);assert.equal(g.min_columns,min);assert.equal(f.card.getCardSize(),size);}finally{f.close();}}
 });
 test('compact uses the accepted report and three largest measured changes with no report controls',async()=>{
  const f=await setup({variant:'compact'});try{const root=f.card.shadowRoot,summary=root.querySelector('[data-smart-simple="compact"]');assert.ok(summary);assert.equal(root.getElementById('tabs').hidden,true);assert.equal(root.getElementById('energyToolbar').hidden,true);assert.equal(root.querySelector('.donate-section').hidden,true);assert.equal(root.querySelector('[data-smart-access-settings]').hidden,true);

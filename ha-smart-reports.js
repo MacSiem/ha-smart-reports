@@ -1,13 +1,13 @@
 /**
  * Home Assistant Smart Reports Card
  * Recorder-backed energy reports, automation statistics, and system overview.
- * Version: 4.3.2
+ * Version: 4.4.0
  */
 
 (function registerHASmartReports() {
   'use strict';
 
-  const SMART_REPORTS_VERSION = '4.3.2';
+  const SMART_REPORTS_VERSION = '4.4.0';
   const existingSmartReports = customElements.get('ha-smart-reports');
   if (existingSmartReports) {
     // The first definition wins for the browser session. Say so once when another
@@ -992,7 +992,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
 
   // END mirror shared/ha-tools-tariff-host.js
 
-  const VERSION = '4.3.2';
+  const VERSION = '4.4.0';
   const VALID_PERIODS = new Set(['1d', '7d', '30d']);
   // Recorder long-term statistics are hourly and compiled shortly after each full hour.
   // Background (hass-driven) refreshes reread them once per hour bucket plus one
@@ -4605,6 +4605,64 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 }
 // HA_CARD_LAYOUT_END
 
+  // DB1 sizes from the shared HA Tools layout module. Keys read before 4.4.0 stay
+  // lenient (the card keeps its own fallbacks), so earlier YAML never starts
+  // throwing; a card without `variant` keeps its earlier layout and grid.
+  const CARD_LAYOUT = createCardLayoutV1();
+  const SMART_LAYOUT_SPEC = {
+    lenientKeys:['title','variant','compact','tap_target','default_tab','show_help','show_support'],
+    tapAliases:{panel:'full'},
+    fullGrid:{columns:12,min_rows:3,min_columns:6}, fullCardSize:5, compactCardSize:4,
+  };
+  const smartEscapeV44 = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  // Today's energy entities of HA Tools Email, found by platform and translation
+  // key (never by entity_id). Reading them needs no WebSocket call, so household
+  // members get the same summary as administrators.
+  const SMART_ENERGY_KEYS = ['energy_today','energy_today_cost','energy_zone','energy_next_cheap'];
+  const smartEntityIndexes = new WeakMap();
+  const smartEnergyEntitiesV44 = hass => {
+    const registry = hass?.entities;
+    if (!registry || typeof registry !== 'object') return null;
+    let index = smartEntityIndexes.get(registry);
+    if (!index) {
+      index = {};
+      for (const item of Object.values(registry)) {
+        if (item?.platform !== 'ha_tools_email' || typeof item.entity_id !== 'string' || !item.entity_id.startsWith('sensor.')) continue;
+        if (SMART_ENERGY_KEYS.includes(item.translation_key)) index[item.translation_key] ||= item.entity_id;
+      }
+      index.any = !!(index.energy_today || index.energy_today_cost || index.energy_zone);
+      smartEntityIndexes.set(registry, index);
+    }
+    return index;
+  };
+  const smartKnownState = state => state && typeof state.state === 'string' && !['unknown','unavailable',''].includes(state.state) ? state : null;
+  const smartNumeric = value => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') && Number.isFinite(Number(value));
+  // The Energy Optimizer 4.1.0 button line, so the two buttons agree side by side:
+  // "4,5 kWh · 4,94 zł" with "Taryfa <zone> · tania od HH:MM"; an expensive zone is warn.
+  const smartEntitySummaryV44 = (hass, index) => {
+    const pl = String(languageOf(hass)).startsWith('pl'), t = (en, polish) => pl ? polish : en;
+    const format = createFormatUi.forHass(hass), states = hass?.states || {}, read = key => smartKnownState(index[key] ? states[index[key]] : null);
+    const kwh = read('energy_today')?.state, cost = read('energy_today_cost'), currency = cost?.attributes?.unit_of_measurement;
+    const zone = read('energy_zone'), classification = zone?.attributes?.classification || null;
+    const zoneLabel = zone ? (typeof zone.attributes?.label === 'string' && zone.attributes.label.trim() ? zone.attributes.label : zone.state) : null;
+    const nextRaw = read('energy_next_cheap')?.state;
+    const nextCheap = typeof nextRaw === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(nextRaw) && Number.isFinite(Date.parse(nextRaw)) ? nextRaw : null;
+    const parts = [];
+    if (smartNumeric(kwh)) parts.push(`${format.number(kwh,{minimumFractionDigits:1,maximumFractionDigits:1})} kWh`);
+    if (smartNumeric(cost?.state) && typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)) parts.push(format.reportMoney(cost.state,currency));
+    const secondary = [];
+    if (zoneLabel) secondary.push(`${t('Tariff','Taryfa')} ${zoneLabel}`);
+    if (classification !== 'cheap' && nextCheap && Date.parse(nextCheap) > Date.now()) secondary.push(`${t('cheap from','tania od')} ${format.clock(nextCheap)}`);
+    return {value:parts.length ? parts.join(' · ') : t('Unknown','Brak danych'), secondary:secondary.join(' · '),
+      state:classification === 'expensive' ? 'warn' : parts.length || zoneLabel ? 'ok' : 'idle'};
+  };
+  // variant: button. In the scaffold (own-analysis) mode the report card stays
+  // hidden under the button and only feeds its numbers.
+  const SMART_BUTTON_CSS = `:host([data-smart-size=button]){display:block;block-size:100%;min-inline-size:0}
+:host([data-smart-size=button]) ha-card.card{display:none!important}
+[data-smart-button]{block-size:100%}
+.hat-l[data-state=warn]:not([style*="--hat-l-accent"]),.hat-l[data-state=error]:not([style*="--hat-l-accent"]){background:color-mix(in srgb,var(--hat-l-state) 22%,var(--hat-l-bg))}`;
+
   class HASmartReports extends HTMLElement {
     constructor() {
       super();
@@ -4652,6 +4710,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       this._tariffGuard?.resume();
       this._featureAccessGuard?.resume();
       this._tariffGuard?.observe();
+      // A button with HA Tools Email energy entities renders from them alone.
+      if (this._buttonEntityV44 || this._buttonEntityWantedV44(this._hass)) { this._syncButtonModeV44(); return; }
       this._renderScaffold();
       this._syncTheme();
       this._syncTabs();
@@ -4659,6 +4719,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     }
 
     disconnectedCallback() {
+      this._unbindButtonV44?.(); this._unbindButtonV44 = null; this._buttonHtmlV44 = null;
       this._stopPlacementV53();
       this._reportPanelV53?.sourceDisconnected();
       this._connected = false;
@@ -4678,6 +4739,13 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     }
 
     set hass(hass) {
+      if (this._fullDialogV44?.isConnected) this._fullDialogV44.hass = hass; else this._fullDialogV44 = null;
+      if (this._buttonEntityWantedV44(hass)) {
+        this._hass = hass; this._language = languageOf(hass);
+        this._syncButtonModeV44();
+        return;
+      }
+      if (this._buttonEntityV44) { this._hass = hass; this._syncButtonModeV44(); }
       // Capture scalar values: HA can mutate the same user/config/hass object.
       const measurementBinding = { present: !!hass, connection: hass?.connection ?? null,
         user: hass?.user?.id ?? null, zone: hass?.config?.time_zone ?? null };
@@ -4767,6 +4835,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     }
 
     setConfig(config) {
+      const raw = config && typeof config === 'object' && !Array.isArray(config) ? config : {};
+      // Throws only for invalid keys introduced in 4.4.0, before any state changes.
+      const layout = CARD_LAYOUT.normalizeCardLayoutConfig(raw, SMART_LAYOUT_SPEC);
+      this._layoutV44 = layout; this._rawConfigV44 = raw; this._ownSummaryV44 = null;
       this._reportPanelV53?.close();
       this._dashboardPlacementV53?.close();
       this._calendarAccessGate?.stop();this._featureAccessV53?.stop();
@@ -4796,7 +4868,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           : null,
         currency,
         compare_previous_period: next.compare_previous_period === true,
-        variant: ['tile','compact','full'].includes(next.variant)?next.variant:next.compact===true?'compact':'full',
+        variant: ['button','tile','compact','full'].includes(next.variant)?next.variant:next.compact===true?'compact':'full',
         tap_target:next.tap_target==='panel'?'panel':'full',
         default_tab: ['energy','automations','system'].includes(next.default_tab)?next.default_tab:'energy',
       };
@@ -4811,11 +4883,101 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         this._syncTabs();
         this._scheduleRefresh(true);
       }
+      this._syncButtonModeV44();
     }
 
-    getCardSize() { return this._simpleReport()?(this._config.variant==='tile'?1:4):5; }
+    getCardSize() { return CARD_LAYOUT.cardSize(this._layoutV44 || {variant:null}, SMART_LAYOUT_SPEC, {expanded:this._simpleExpanded === true}); }
 
-    getGridOptions() { return this._simpleReport()?{columns:this._config.variant==='tile'?6:12,rows:this.getCardSize(),min_rows:1,min_columns:6}:{ columns: 12, min_rows: 3, min_columns: 6 }; }
+    getGridOptions() { return CARD_LAYOUT.cardGridOptions(this._layoutV44 || {variant:null}, SMART_LAYOUT_SPEC, {expanded:this._simpleExpanded === true}); }
+
+    // ---- 4.4.0 button size ----------------------------------------------------
+    _buttonEntityWantedV44(hass) {
+      return this._config.variant === 'button' && smartEnergyEntitiesV44(hass)?.any === true;
+    }
+
+    // Entity mode renders the shared button alone (no report scaffold, no WebSocket);
+    // without the entities the button shows the card's own analysis, as the tile does.
+    _syncButtonModeV44() {
+      if (this._buttonEntityWantedV44(this._hass)) {
+        if (!this._buttonEntityV44) { this._buttonEntityV44 = true; this._teardownScaffoldV44(); }
+        if (this._connected) this._renderButtonV44();
+        return;
+      }
+      if (this._buttonEntityV44) {
+        this._buttonEntityV44 = false; this._clearButtonV44(); this.shadowRoot.replaceChildren();
+        if (this._connected) {
+          this._renderScaffold(); this._syncTheme(); this._syncTabs();
+          if (this._hass) this._scheduleRefresh(true);
+        }
+        return;
+      }
+      if (this._config.variant === 'button' && this._scaffoldRendered) this._renderButtonV44();
+      else this._clearButtonV44();
+    }
+
+    _teardownScaffoldV44() {
+      this._stopPlacementV53();
+      this._calendarAccessGate?.stop(); this._featureAccessV53?.stop(); this._calendarHost?.stop();
+      this._navigationObserver?.disconnect(); this._navigationObserver = null;
+      this._exportDialog?.destroy(); this._exportDialog = null;
+      if (this._refreshTimer !== null) clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+      this._invalidateEnergyRequest();
+      this._clearButtonV44();
+      this.shadowRoot.replaceChildren();
+      this._scaffoldRendered = false; this._themeSynced = false;
+    }
+
+    _clearButtonV44() {
+      this._unbindButtonV44?.(); this._unbindButtonV44 = null; this._buttonHtmlV44 = null;
+      for (const node of this.shadowRoot.querySelectorAll('[data-smart-button],[data-smart-button-style]')) node.remove();
+      if (this.hasAttribute('data-smart-size')) this.removeAttribute('data-smart-size');
+    }
+
+    _smartSummaryV44() {
+      const hass = this._hass, pl = String(languageOf(hass)).startsWith('pl');
+      const base = {icon:'mdi:chart-box-outline', name:this._config.title, actions:[]};
+      const index = smartEnergyEntitiesV44(hass);
+      if (index?.any) return {...base, ...smartEntitySummaryV44(hass, index)};
+      return {...base, value:pl ? 'Brak danych' : 'Unknown', secondary:'', state:'idle', ...(this._ownSummaryV44 || {})};
+    }
+
+    _renderButtonV44() {
+      const root = this.shadowRoot;
+      if (this.getAttribute('data-smart-size') !== 'button') this.setAttribute('data-smart-size', 'button');
+      let mount = root.querySelector('[data-smart-button]');
+      if (!mount) {
+        this._unbindButtonV44?.(); this._unbindButtonV44 = null; this._buttonHtmlV44 = null;
+        const style = document.createElement('style'); style.dataset.smartButtonStyle = ''; style.textContent = CARD_LAYOUT.layoutCss + SMART_BUTTON_CSS;
+        mount = document.createElement('div'); mount.dataset.smartButton = '';
+        root.append(style, mount);
+      }
+      let summary = null;
+      try { summary = this._smartSummaryV44(); } catch (_) { summary = null; }
+      const layout = this._layoutV44 || {variant:'button'};
+      const html = CARD_LAYOUT.renderSummary(layout, summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—', state:'idle'}, smartEscapeV44);
+      if (html !== this._buttonHtmlV44 || !this._unbindButtonV44) {
+        const focused = root.activeElement?.hasAttribute?.('data-hat-open');
+        this._unbindButtonV44?.();
+        mount.innerHTML = html; this._buttonHtmlV44 = html;
+        const target = mount.querySelector('[data-hat-open]');
+        const gesture = which => CARD_LAYOUT.tapAction(layout, which).kind !== 'none' ? () => this._buttonGestureV44(which) : undefined;
+        this._unbindButtonV44 = target ? CARD_LAYOUT.bindCardActions(target, {tap:() => this._buttonGestureV44('tap'), hold:gesture('hold'), doubleTap:gesture('double_tap')}) : null;
+        if (focused) target?.focus({preventScroll:true});
+      }
+    }
+
+    // Tap opens the full report in the shared dialog; more-info and navigate use HA's own events.
+    _buttonGestureV44(which) {
+      if (this.preview === true || !this.isConnected) return false;
+      const action = CARD_LAYOUT.tapAction(this._layoutV44 || {}, which);
+      if (action.kind === 'open-full') {
+        this._fullDialogV44 = CARD_LAYOUT.openFullCardDialog(this, 'ha-smart-reports', CARD_LAYOUT.fullConfigFor(this._rawConfigV44 || {}),
+          {hass:this._hass, title:this._config.title, language:languageOf(this._hass), opener:this.shadowRoot.querySelector('[data-hat-open]')});
+        return true;
+      }
+      return CARD_LAYOUT.fireTapAction(this, action);
+    }
 
     static get version() { return VERSION; }
 
@@ -4860,6 +5022,15 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           [data-smart-simple=tile] [data-smart-import]{grid-column:2;font-size:12px;line-height:16px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
           [data-smart-simple=tile] button{position:absolute;inset:0;width:100%;height:100%;min-height:44px;min-width:44px;padding:0;border:0;background:transparent;border-radius:inherit}
           [data-smart-simple=tile] button:focus-visible{outline:3px solid var(--primary-color);outline-offset:-3px}
+          .card[data-smart-appearance=pill][data-smart-size=tile]{border-radius:var(--ha-tools-card-radius,999px)}
+          .card[data-smart-appearance=pill][data-smart-size=compact]{border-radius:var(--ha-tools-card-radius,28px)}
+          .card[data-smart-appearance=flat]{background:var(--ha-tools-card-background,transparent);border:var(--ha-tools-card-border,none);box-shadow:none}
+          [data-smart-hide~=icon]>ha-icon,[data-smart-hide~=name]>h2,[data-smart-simple=tile][data-smart-hide~=state] [data-smart-import],[data-smart-simple=compact][data-smart-hide~=state] .smart-simple-status{display:none}
+          [data-smart-simple=tile][data-smart-hide~=icon]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile][data-smart-hide~=icon]>*{grid-column:1}
+          [data-smart-simple=tile][data-smart-hide~=name] [data-smart-import]{grid-row:1/3;align-self:center}
+          [data-smart-accent=theme]>ha-icon{color:var(--ha-tools-accent,var(--primary-color));background:color-mix(in srgb,var(--ha-tools-accent,var(--primary-color)) 14%,transparent)}
+          @container smart-report (max-width:140px){[data-smart-simple=tile]{column-gap:6px;padding:8px 6px}[data-smart-simple=tile] h2{display:none}[data-smart-simple=tile] [data-smart-import]{grid-row:1/3;align-self:center}}
+          @container smart-report (max-width:90px){[data-smart-simple=tile]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile] ha-icon{display:none}[data-smart-simple=tile]>*{grid-column:1}}
 
         </style>
         <ha-card class="card">
@@ -5080,7 +5251,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     }
 
     _scheduleRefresh(immediate) {
-      if (!this._connected || !this._hass) return;
+      if (!this._connected || !this._hass || this._buttonEntityV44) return;
       if (immediate && this._refreshTimer !== null) {
         clearTimeout(this._refreshTimer);
         this._refreshTimer = null;
@@ -5096,7 +5267,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     }
 
     async _runRefresh() {
-      if (!this._connected || !this._hass || this._simpleReport()&&this._activeTab!=='energy') return;
+      if (!this._connected || !this._hass || this._buttonEntityV44 || this._simpleReport()&&this._activeTab!=='energy') return;
       this._lastRefreshStartedAt = Date.now();
       try {
         if (this._activeTab === null) return;
@@ -6321,11 +6492,13 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       return block;
     }
 
-    _simpleReport(){return ['tile','compact'].includes(this._config.variant)&&!this._simpleExpanded;}
+    _simpleReport(){return ['button','tile','compact'].includes(this._config.variant)&&!this._simpleExpanded;}
 
     _syncVariantChrome(){
       if(!this._scaffoldRendered)return;
-      const simple=this._simpleReport(),root=this.shadowRoot;root.querySelector('.card').classList.toggle('smart-simple-card',simple);this._syncDashboardPlacementV53();this._syncHelpV53();
+      const simple=this._simpleReport(),root=this.shadowRoot;root.querySelector('.card').classList.toggle('smart-simple-card',simple);
+      const card=root.querySelector('.card'),appearance=simple&&['tile','compact'].includes(this._config.variant)&&['flat','pill'].includes(this._layoutV44?.appearance)?this._layoutV44.appearance:'';
+      if(appearance){card.dataset.smartAppearance=appearance;card.dataset.smartSize=this._config.variant;}else if(card.hasAttribute('data-smart-appearance')){delete card.dataset.smartAppearance;delete card.dataset.smartSize;}this._syncDashboardPlacementV53();this._syncHelpV53();
       root.querySelector('.header').hidden=simple;
       root.getElementById('energyToolbar').hidden=simple||this._activeTab!=='energy'||this._analysisMode==='calendar';
       root.querySelector('[data-smart-access-settings]').hidden=simple||!this._canManageAccess();
@@ -6396,6 +6569,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 
     _openReportV53(opener) {
       if(!this.isConnected||this.preview||this._hass?.user?.is_active===false||!this._hass?.user?.id||this._hass?.connection?.connected===false||window.navigator.onLine===false)return false;
+      const action=CARD_LAYOUT.tapAction(this._layoutV44||{});
+      if(!this._inReportPanelV53&&(action.kind==='more-info'||action.kind==='navigate'))return CARD_LAYOUT.fireTapAction(this,action);
       if(this._config.tap_target==='panel'&&!this._inReportPanelV53){
         this._reportPanelV53 ||= createSmartReportPanelV53({host:this,getHass:()=>this._hass,getConfig:()=>this._config,getSourceKey:()=>this._config,
           getSelection:()=>({tab:this._simpleFullTab||this._activeTab,recordedPeriod:this._period,energyView:this._energyView,analysisMode:this._analysisMode,calendarSelection:this._calendarHost?.selection()}),
@@ -6417,7 +6592,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const pl=String(languageOf(this._hass)).startsWith('pl'),t=(en,polish)=>pl?polish:en;
       const focused=this.shadowRoot.activeElement?.matches('[data-smart-open]');
       const section=document.createElement('section');section.dataset.smartSimple=this._config.variant;
-      const heading=document.createElement('h2');heading.textContent=this._config.title;section.append(heading);
+      const surfaceName=typeof this._layoutV44?.name==='string'&&this._layoutV44.name?this._layoutV44.name:this._config.title;
+      const heading=document.createElement('h2');heading.textContent=surfaceName;section.append(heading);
       const ready=['ready','partial','no_data'].includes(state.status),snapshot=calendar?state.snapshot:null;
       const period=snapshot?.period||state.period||{};
       const number=v=>typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&v.trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
@@ -6448,14 +6624,22 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         }
       }
       const periodText=calendar?({day:t('Day','Dzień'),week:t('Week','Tydzień'),month:t('Month','Miesiąc'),year:t('Year','Rok')}[period.kind]||''):(period.key==='1d'?this._t('Today'):period.key==='30d'?this._t('30 days'):this._t('7 days'));
+      if(this._config.variant==='button'){
+        // Without HA Tools Email entities the button shows this card's own analysis, in the shared button line format.
+        const ui=createFormatUi.forHass(this._hass),parts=[],kwh=number(energy),money=number(cost);
+        if(ready&&kwh!==null)parts.push(`${ui.number(kwh,{minimumFractionDigits:1,maximumFractionDigits:1})} kWh`);
+        if(ready&&money!==null&&typeof currency==='string'&&/^[A-Z]{3}$/.test(currency))parts.push(`${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${ui.reportMoney(money,currency)}`);
+        this._ownSummaryV44={value:parts.length?parts.join(' · '):['idle','loading'].includes(state.status)?t('Loading…','Wczytywanie…'):t('Unknown','Brak danych'),secondary:parts.length?periodText:'',state:parts.length?'ok':'idle'};
+        container.replaceChildren();this._syncVariantChrome();this._renderButtonV44();return;
+      }
       const status=document.createElement('p');status.className='smart-simple-status';status.setAttribute('role','status');
       status.textContent=ready?periodText:['idle','loading'].includes(state.status)?t('Loading report…','Wczytywanie raportu…'):t('Report data unavailable','Dane raportu niedostępne');section.append(status);
       const primary=document.createElement('strong');primary.dataset.smartImport='';primary.textContent=format(energy,'kWh');section.append(primary);
       const costLine=document.createElement('span');costLine.dataset.smartCost='';costLine.textContent=`${calendar?t('Period cost','Koszt okresu'):this._t(state.cost?.method==='flat_rate_estimate'?'Estimated cost':'Actual cost')}: ${format(cost,currency)}`;
       if(this._config.variant==='tile'){
-        const icon=document.createElement('ha-icon');icon.setAttribute('icon','mdi:chart-box-outline');icon.setAttribute('aria-hidden','true');section.prepend(icon);
+        const icon=document.createElement('ha-icon');icon.setAttribute('icon',this._layoutV44?.icon||'mdi:chart-box-outline');icon.setAttribute('aria-hidden','true');section.prepend(icon);
         const brief=(v,unit)=>{const n=number(v);return n===null?'—':`${n!==0&&Math.abs(n)<0.01?this._formatReportChange(n).replace(/^\+/,''):this._formatNumber(n,2).replace(/([.,]\d*?[1-9])0+$|[.,]0+$/, '$1')}${unit?' '+unit:''}`;};
-        heading.textContent=`${periodText} · ${this._config.title}`;heading.title=heading.textContent;
+        heading.textContent=`${periodText} · ${surfaceName}`;heading.title=heading.textContent;
         primary.textContent=`${brief(energy,'kWh')} · ${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${brief(cost,pl&&currency==='PLN'?'zł':currency)}`;
         primary.title=`${periodText}: ${format(energy,'kWh')} · ${format(cost,currency)}`;status.hidden=true;
       }
@@ -6471,6 +6655,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         for(const row of changes.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name)).slice(0,3)){const li=document.createElement('li');li.dataset.smartChange='';const name=document.createElement('span');name.textContent=row.name;name.title=row.name;const value=document.createElement('span');value.textContent=`${this._formatReportChange(row.delta)} kWh`;li.append(name,value);list.append(li);}section.append(list);
       }
       const open=document.createElement('button');open.type='button';open.className='action';open.dataset.smartOpen='';open.textContent=t('Open report','Otwórz raport');open.addEventListener('click',()=>this._openReportV53(open));if(this._config.variant==='tile'){open.setAttribute('aria-label',open.textContent);open.setAttribute('aria-description',primary.title);open.title=primary.title;open.textContent='';}section.append(open);
+      // 4.4.0 options on the tile and compact surfaces; defaults add no attributes.
+      const layout=this._layoutV44||{},hide=[layout.show_icon===false&&'icon',layout.show_name===false&&'name',layout.show_state===false&&'state'].filter(Boolean).join(' ');
+      if(hide)section.dataset.smartHide=hide;if(layout.accent==='theme')section.dataset.smartAccent='theme';
       container.replaceChildren(section);if(focused)open.focus({preventScroll:true});this._syncVariantChrome();
     }
 
@@ -6982,6 +7169,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const changed = language !== this._language;
       this._language = language; this._hass = hass;
       if (changed) this._render(true);
+      else { const form = this.shadowRoot.querySelector('ha-form[data-smart-layout-form]'); if (form) form.hass = hass; }
     }
     _render(preserveDraft = false) {
       const active = this.shadowRoot.activeElement;
@@ -6994,10 +7182,13 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const mode = document.createElement('select'); mode.id = 'cf_source_mode'; mode.style.cssText = 'font:inherit;padding:9px;background:var(--card-background-color,#fff);color:inherit;border:1px solid var(--divider-color,#d9e0ea);border-radius:8px';
       for (const [value, text] of [['dashboard', 'Energy Dashboard'], ['explicit', 'Explicit statistics']]) { const option = document.createElement('option'); option.value = value; option.textContent = translate(this._hass, text); mode.appendChild(option); }
       mode.value = this._config.energy_source_mode === 'explicit' ? 'explicit' : 'dashboard'; modeLabel.appendChild(mode); this.shadowRoot.appendChild(modeLabel);
-      for(const [id,key,label,choices] of [['cf_tap_target','tap_target','Open report in',[['full','This card'],['panel','Full report window']]],['cf_variant','variant','View',[['full','Full'],['compact','Compact'],['tile','Tile']]],['cf_default_tab','default_tab','Initial report',[['energy','Energy'],['automations','Automations'],['system','System']]]]){
+      const pl=String(this._language||'').startsWith('pl');
+      for(const [id,key,label,choices] of [['cf_tap_target','tap_target','Open report in',[['full','This card'],['panel','Full report window'],['more-info',pl?'Szczegóły encji':'Entity details'],['navigate',pl?'Otwórz widok':'Open view']]],['cf_variant','variant','View',[['',pl?'Bez zmian (dotychczasowy układ)':'Unchanged (earlier layout)'],['full','Full'],['compact','Compact'],['tile','Tile'],['button',pl?'Przycisk':'Button']]],['cf_default_tab','default_tab','Initial report',[['energy','Energy'],['automations','Automations'],['system','System']]]]){
         const wrap=document.createElement('label');wrap.textContent=translate(this._hass,label);const select=document.createElement('select');select.id=id;
         for(const [value,text] of choices){const option=document.createElement('option');option.value=value;option.textContent=translate(this._hass,text);select.append(option);}
-        select.value=this._config[key]||(key==='variant'?(this._config.compact===true?'compact':'full'):key==='tap_target'?'full':'energy');select.addEventListener('change',()=>{this._config={...this._config,[key]:select.value};this._dispatch();});wrap.append(select);this.shadowRoot.append(wrap);
+        // An empty size removes `variant`, so legacy compact:true comes back unchanged.
+        select.value=typeof this._config[key]==='string'&&choices.some(([value])=>value===this._config[key])?this._config[key]:key==='variant'?'':key==='tap_target'?'full':'energy';
+        select.addEventListener('change',()=>{const next={...this._config};if(key==='variant'&&select.value==='')delete next.variant;else next[key]=select.value;this._config=next;this._dispatch();});wrap.append(select);this.shadowRoot.append(wrap);
       }
       const sources = document.createElement('section'); sources.style.cssText = 'display:grid;gap:12px'; sources.hidden = mode.value !== 'explicit';
       for (const [key, title] of [['energy_total_statistics', 'Total statistic IDs'], ['energy_device_statistics', 'Device statistic IDs'], ['energy_cost_statistics', 'Cost statistic IDs']]) {
@@ -7020,6 +7211,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       this.shadowRoot.append(costLabel,rateLabel);
       const helpLabel=document.createElement('label');helpLabel.style.cssText='display:flex;align-items:center;gap:8px;min-height:44px';const help=document.createElement('input');help.type='checkbox';help.id='cf_show_help';help.style.cssText='width:22px;height:22px;min-height:22px';help.checked=this._config.show_help!==false;help.addEventListener('change',()=>{this._config={...this._config,show_help:help.checked};this._dispatch();});helpLabel.append(help,document.createTextNode(translate(this._hass,'Show help')));this.shadowRoot.append(helpLabel);
       mode.addEventListener('change', () => { this._config = { ...this._config, energy_source_mode: mode.value }; sources.hidden = mode.value !== 'explicit'; this._dispatch(); });
+      this._syncLayoutFormV44();
       if (focus) {
         const target = this.shadowRoot.getElementById(focus.id);
         if (target && !target.closest('[hidden]')) {
@@ -7029,12 +7221,59 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         }
       }
     }
-    _dispatch() { this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: { ...this._config } }, bubbles: true, composed: true })); }
+    _dispatch() { this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: { ...this._config } }, bubbles: true, composed: true })); this._syncLayoutFormV44(); }
+
+    // 4.4.0: the fields the native editor lacked, on Home Assistant's ha-form:
+    // report sections, appearance of the small sizes, hold and double tap for the
+    // button, and the entity or path for the tap action. mergeEditorValue keeps YAML minimal.
+    _layoutSchemaV44(language) {
+      const config = this._config, size = ['button','tile','compact','full'].includes(config.variant) ? config.variant : config.compact === true ? 'compact' : 'full';
+      const out = [{name:'reports_group', type:'expandable', flatten:true, schema:['show_energy','show_automations','show_system','compare_previous_period','show_support'].map(name => ({name, selector:{boolean:{}}}))}];
+      for (const item of CARD_LAYOUT.editorSchema(SMART_LAYOUT_SPEC, {language, config})) {
+        if (item.name === 'appearance_group' && size !== 'full') out.push(item);
+        else if (item.name === 'interactions_group') {
+          const fields = item.schema.filter(field => ['tap_entity','navigation_path'].includes(field.name) || size === 'button' && ['hold_action','double_tap_action'].includes(field.name));
+          if (fields.length) out.push({...item, schema:fields});
+        }
+      }
+      return out;
+    }
+
+    _syncLayoutFormV44() {
+      const root = this.shadowRoot;
+      if (!root.firstChild) return;
+      const language = String(this._language || '').startsWith('pl') ? 'pl' : 'en', pl = language === 'pl';
+      let form = root.querySelector('ha-form[data-smart-layout-form]'), error = root.querySelector('[data-smart-layout-error]');
+      if (!form) {
+        form = document.createElement('ha-form'); form.dataset.smartLayoutForm = '';
+        error = document.createElement('p'); error.dataset.smartLayoutError = ''; error.setAttribute('role', 'alert'); error.style.cssText = 'margin:0;color:var(--error-color,#b3261e)';
+        form.addEventListener('value-changed', event => {
+          event.stopPropagation();
+          const candidate = CARD_LAYOUT.mergeEditorValue(this._config, event.detail?.value || {}, SMART_LAYOUT_SPEC);
+          for (const key of ['show_energy','show_automations','show_system']) if (candidate[key] === true) delete candidate[key];
+          if (candidate.compare_previous_period === false) delete candidate.compare_previous_period;
+          try { CARD_LAYOUT.normalizeCardLayoutConfig(candidate, SMART_LAYOUT_SPEC); }
+          catch (problem) { error.textContent = problem.message; this._syncLayoutFormV44(); return; }
+          error.textContent = '';
+          this._config = candidate; this._dispatch();
+        });
+        root.append(form, error);
+      }
+      let normalized = {};
+      try { normalized = CARD_LAYOUT.normalizeCardLayoutConfig(this._config, SMART_LAYOUT_SPEC); } catch (_) { /* Invalid YAML keeps its own message. */ }
+      const data = {...this._config};
+      for (const key of ['show_energy','show_automations','show_system','show_support']) data[key] = this._config[key] !== false;
+      data.compare_previous_period = this._config.compare_previous_period === true;
+      for (const key of ['show_icon','show_name','show_state','appearance','accent','hold_action','double_tap_action']) if (data[key] === undefined && normalized[key] !== undefined && typeof normalized[key] !== 'object') data[key] = normalized[key];
+      const labels = {...CARD_LAYOUT.editorLabels(language), reports_group:pl ? 'Sekcje raportu' : 'Report sections', show_energy:pl ? 'Pokaż energię' : 'Show energy',
+        show_automations:pl ? 'Pokaż automatyzacje' : 'Show automations', show_system:pl ? 'Pokaż system' : 'Show system',
+        compare_previous_period:pl ? 'Porównaj z poprzednim okresem' : 'Compare with the previous period'};
+      form.hass = this._hass; form.data = data; form.schema = this._layoutSchemaV44(language); form.computeLabel = item => labels[item.name] ?? item.name;
+    }
   }
 
-  customElements.define('ha-smart-reports', HASmartReports);
-  customElements.define('ha-smart-reports-editor', HASmartReportsEditor);
-  window.customCards = window.customCards || [];
-  if (!window.customCards.some((card) => card && card.type === 'ha-smart-reports')) window.customCards.push({ type: 'ha-smart-reports', name: 'Smart Reports', description: 'Recorder-backed energy, automation, and system reports', preview: true, documentationURL: 'https://github.com/MacSiem/ha-smart-reports' });
+  // A resource loaded twice (HACS and manual, or a bundle) must not throw.
+  CARD_LAYOUT.registerCardOnce(window, 'ha-smart-reports', HASmartReports, { type: 'ha-smart-reports', name: 'Smart Reports', description: 'Recorder-backed energy, automation, and system reports', preview: true, documentationURL: 'https://github.com/MacSiem/ha-smart-reports' });
+  CARD_LAYOUT.registerCardOnce(window, 'ha-smart-reports-editor', HASmartReportsEditor);
   console.info(`%c HA-SMART-REPORTS %c v${VERSION} `, 'color: white; background: #2563eb; font-weight: 700;', 'color: #2563eb; background: #dbeafe;');
 })();
