@@ -12,7 +12,9 @@
       "sha256": "02dbb4f88b908a91ec5fd3775edbf1033c6ed7230c062120eee2c87d097d91e5"
     },
     "shared/ha-tools-energy-analysis-view.js": {
-      "sha256": "deb57a4a03edb4862e5431f4f224494fc205cb632b604b4a9569fb87df524704"
+      "sha256": "31f5f45db4835345c664f9048b5990298b2bb834ff4f5ba8f82f8338c2d163d9",
+      "donorSha256": "deb57a4a03edb4862e5431f4f224494fc205cb632b604b4a9569fb87df524704",
+      "localChanges": "Smart Reports 4.3.2: Calendar known readings, matched comparison, fixed-fee split and gap diagnostics, taken from the Email & Reports copy; the reviewed source now equals the shipped runtime block."
     },
     "shared/ha-tools-feature-access.js": {
       "sha256": "6d7fee4844668c1ef69a47fae0d449c41a8298ffb0cbe3af51f33bd8f6ffa2a6"
