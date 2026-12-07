@@ -30,8 +30,9 @@ test('compact uses the accepted report and three largest measured changes with n
 });
 test('tile exposes one headline and opens the full report in the dialog; closing restores the opener without extra summary reads',async()=>{
  // 4.4.1: the full report opens in the shared dialog; the tile is never replaced in place.
- const f=await setup({variant:'tile'});try{let root=f.card.shadowRoot;const s=root.querySelector('[data-smart-simple="tile"]');assert.ok(s);assert.equal(s.querySelectorAll('button').length,1);assert.equal(s.querySelector('[data-smart-change]'),null);const open=s.querySelector('button');open.focus();open.click();
- const dialog=f.w.document.querySelector('ha-tools-full-card-dialog-v1');assert.ok(dialog);assert.equal(root.querySelector('[data-smart-back]'),null);assert.equal(root.querySelector('[data-smart-simple]'),s);
+ // The tile is the shared module surface (one opener, no extra buttons, no device changes).
+ const f=await setup({variant:'tile'});try{let root=f.card.shadowRoot;const s=root.querySelector('.hat-l[data-variant="tile"]');assert.ok(s);assert.equal(s.querySelectorAll('[data-hat-open]').length,1);assert.equal(s.querySelectorAll('button').length,0);assert.equal(root.querySelector('[data-smart-change]'),null);const open=s.querySelector('[data-smart-open]');open.focus();open.click();
+ const dialog=f.w.document.querySelector('ha-tools-full-card-dialog-v1');assert.ok(dialog);assert.equal(root.querySelector('[data-smart-back]'),null);assert.equal(root.querySelector('.hat-l'),s);
  for(let i=0;i<8;i++)await delay();const before=f.hass.calls.filter(m=>m.type.startsWith('recorder/')).length;
  dialog.close();assert.equal(root.activeElement,root.querySelector('[data-smart-open]'));for(let i=0;i<8;i++)await delay();assert.equal(f.hass.calls.filter(m=>m.type.startsWith('recorder/')).length,before,'an unchanged selection needs no new summary read');
  }finally{f.w.document.querySelector('ha-tools-full-card-dialog-v1')?.close();f.close();}
@@ -66,9 +67,14 @@ test('Compact independently uses comparable recorded cost and refuses historical
  }finally{f.close();}
 });
 test('Tile and Compact preserve a small nonzero amount rather than showing zero',async()=>{
- for(const variant of ['tile','compact']){const f=await setup({variant});try{const r=f.card.shadowRoot,state={...f.card._energyViewState,total:{value:0.000000001},cost:{value:-0.000000001,currency:'PLN'}};f.card._renderSimpleReport(r.getElementById('content'),state);assert.match(r.querySelector('[data-smart-import]').textContent,/<0.000001/);assert.doesNotMatch(r.querySelector('[data-smart-import]').textContent,/0.00 kWh/);if(variant==='compact')assert.match(r.querySelector('[data-smart-cost]').textContent,/>−0.000001/);}finally{f.close();}}
+ for(const variant of ['tile','compact']){const f=await setup({variant});try{const r=f.card.shadowRoot,state={...f.card._energyViewState,total:{value:0.000000001},cost:{value:-0.000000001,currency:'PLN'}};f.card._renderSimpleReport(r.getElementById('content'),state);const value=r.querySelector(variant==='tile'?'.hat-l-value':'[data-smart-import]').textContent;assert.match(value,/<0.000001/);assert.doesNotMatch(value,/0.00 kWh/);if(variant==='compact')assert.match(r.querySelector('[data-smart-cost]').textContent,/>−0.000001/);}finally{f.close();}}
 });
 
 test('Tile provides a themed icon and one accessible full-surface action with complete state text',async()=>{
- const f=await setup({variant:'tile'});try{const r=f.card.shadowRoot,s=r.querySelector('[data-smart-simple]'),icon=s.querySelector('ha-icon'),button=s.querySelector('[data-smart-open]');assert.ok(icon);assert.equal(icon.getAttribute('icon'),'mdi:chart-box-outline');assert.equal(icon.getAttribute('aria-hidden'),'true');assert.equal(button.getAttribute('aria-label'),'Open report');assert.match(button.getAttribute('title'),/kWh.*PLN/);assert.equal(s.querySelectorAll('button').length,1);button.click();const dialog=f.w.document.querySelector('ha-tools-full-card-dialog-v1');assert.ok(dialog);dialog.close();}finally{f.close();}
+ // 4.4.1: the module surface is the action; its spoken label carries the name and value, the tooltip the period.
+ const f=await setup({variant:'tile'});try{const r=f.card.shadowRoot,s=r.querySelector('.hat-l[data-variant="tile"]'),icon=s.querySelector('.hat-l-icon'),target=s.querySelector('[data-smart-open]');
+ assert.equal(icon.getAttribute('aria-hidden'),'true');assert.equal(icon.querySelector('ha-icon').getAttribute('icon'),'mdi:chart-box-outline');
+ assert.equal(target.getAttribute('role'),'button');assert.equal(target.getAttribute('tabindex'),'0');assert.ok(target.hasAttribute('data-hat-open'));
+ assert.match(target.getAttribute('aria-label'),/^Smart Reports, [\d.,]+ kWh · /);assert.match(target.getAttribute('title'),/kWh.*PLN/);assert.equal(target.getAttribute('aria-description'),target.getAttribute('title'));
+ assert.equal(s.querySelectorAll('[data-hat-open]').length,1);target.click();const dialog=f.w.document.querySelector('ha-tools-full-card-dialog-v1');assert.ok(dialog);dialog.close();}finally{f.close();}
 });

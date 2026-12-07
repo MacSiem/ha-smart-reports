@@ -120,8 +120,12 @@ test('entity and own-analysis modes switch both ways without stale surfaces',asy
   const hass=household();const card=mount(w,{variant:'button'},hass);await delay(5);
   assert.equal(card.shadowRoot.querySelector('ha-card'),null);
   card.setConfig({variant:'tile'});await delay(20);
-  assert.ok(card.shadowRoot.querySelector('[data-smart-simple="tile"]'));
+  // 4.4.1: the tile is the module surface over its own (hidden) report scaffold.
+  assert.ok(card.shadowRoot.querySelector('ha-card.card'));assert.equal(card.shadowRoot.querySelector('[data-smart-simple="tile"]'),null);
+  assert.equal(card.shadowRoot.querySelectorAll('[data-smart-button] .hat-l[data-variant="tile"]').length,1);assert.equal(card.getAttribute('data-smart-size'),'tile');
+  card.setConfig({variant:'compact'});await delay(20);
   assert.equal(card.shadowRoot.querySelector('[data-smart-button]'),null);assert.equal(card.hasAttribute('data-smart-size'),false);
+  assert.ok(card.shadowRoot.querySelector('[data-smart-simple="compact"]'));
   card.setConfig({variant:'button'});await delay(5);
   assert.equal(card.shadowRoot.querySelector('ha-card'),null);assert.equal(card.shadowRoot.querySelectorAll('[data-smart-button]').length,1);
   // Entities removed: back to the own analysis under the same button.
@@ -180,21 +184,22 @@ test('names, labels and values are escaped on the button',async()=>{
  }finally{w.close();}
 });
 
-test('tile and compact take the 4.4.0 appearance options; configs without them keep the 4.3 markup',async()=>{
+test('tile and compact take the 4.4.0 appearance options; the tile through the shared module like the button',async()=>{
  const dom=loadRuntime(),w=dom.window;try{
   const {hass}=ownHass();
   const plain=mount(w,{variant:'tile',...explicitConfig()},hass);await delay(20);
-  const plainRoot=plain.shadowRoot;assert.equal(plainRoot.querySelector('.card').hasAttribute('data-smart-appearance'),false);
-  const section=plainRoot.querySelector('[data-smart-simple]');assert.equal(section.hasAttribute('data-smart-hide'),false);assert.equal(section.hasAttribute('data-smart-accent'),false);
-  assert.equal(plainRoot.querySelector('ha-icon').getAttribute('icon'),'mdi:chart-box-outline');
+  const plainRoot=plain.shadowRoot,plainSurface=plainRoot.querySelector('.hat-l[data-variant="tile"]');
+  assert.equal(plainSurface.dataset.appearance,'card');assert.equal(plainSurface.hasAttribute('style'),false);
+  assert.equal(plainRoot.querySelector('.hat-l-icon ha-icon').getAttribute('icon'),'mdi:chart-box-outline');
   const styled=mount(w,{variant:'tile',appearance:'pill',accent:'theme',icon:'mdi:flash',name:'Prąd',show_state:false,...explicitConfig()},hass);await delay(20);
-  const root=styled.shadowRoot,card=root.querySelector('.card'),tile=root.querySelector('[data-smart-simple]');
-  assert.equal(card.dataset.smartAppearance,'pill');assert.equal(card.dataset.smartSize,'tile');
-  assert.equal(tile.dataset.smartHide,'state');assert.equal(tile.dataset.smartAccent,'theme');
-  assert.equal(root.querySelector('ha-icon').getAttribute('icon'),'mdi:flash');assert.equal(root.querySelector('[data-smart-simple] h2').textContent,'Prąd');
+  const root=styled.shadowRoot,surface=root.querySelector('.hat-l[data-variant="tile"]');
+  assert.equal(surface.dataset.appearance,'pill');assert.match(surface.getAttribute('style'),/--hat-l-radius:var\(--ha-tools-card-radius,999px\)/);
+  assert.match(surface.getAttribute('style'),/--hat-l-accent:var\(--ha-tools-accent,var\(--primary-color,#03a9f4\)\)/);
+  assert.equal(root.querySelector('.hat-l-line'),null,'show_state: false');
+  assert.equal(root.querySelector('.hat-l-icon ha-icon').getAttribute('icon'),'mdi:flash');assert.equal(root.querySelector('.hat-l-name').textContent,'Prąd');
   root.querySelector('[data-smart-open]').click();const full=w.document.querySelector('ha-tools-full-card-dialog-v1').card;
   assert.equal(full.shadowRoot.querySelector('.card').hasAttribute('data-smart-appearance'),false,'the full report in the dialog has no small-card appearance');
-  assert.equal(card.dataset.smartAppearance,'pill','the tile keeps its own look');w.document.querySelector('ha-tools-full-card-dialog-v1').close();
+  assert.equal(root.querySelector('.hat-l').dataset.appearance,'pill','the tile keeps its own look');w.document.querySelector('ha-tools-full-card-dialog-v1').close();
   const compact=mount(w,{variant:'compact',appearance:'flat',show_name:false,...explicitConfig()},hass);await delay(20);
   assert.equal(compact.shadowRoot.querySelector('.card').dataset.smartAppearance,'flat');assert.equal(compact.shadowRoot.querySelector('[data-smart-simple]').dataset.smartHide,'name');
  }finally{w.close();}
@@ -246,18 +251,18 @@ test('loading the resource twice does not throw and lists the card once',()=>{
 test('tile without its own total shows today from HA Tools Email and follows the sensors; its own total wins',async()=>{
  const dom=loadRuntime(),w=dom.window;try{
   const hass=household({language:'en'});const card=mount(w,{variant:'tile'},hass);await delay(30);
-  const root=card.shadowRoot,tile=()=>root.querySelector('[data-smart-simple="tile"]');
-  assert.equal(tile().querySelector('h2').textContent,'Smart Reports','the tile is named like the button; today moves to the tooltip');
-  assert.equal(tile().dataset.smartState,'ok');
-  assert.equal(tile().querySelector('[data-smart-import]').textContent,'4.5 kWh · 4.94 PLN');
+  const root=card.shadowRoot,value=()=>root.querySelector('.hat-l-value');
+  assert.equal(root.querySelector('.hat-l-name').textContent,'Smart Reports','the tile is named like the button; today moves to the tooltip');
+  assert.equal(root.querySelector('.hat-l').dataset.state,'ok');
+  assert.equal(value().textContent,'4.5 kWh · 4.94 PLN');
   assert.match(root.querySelector('[data-smart-open]').title,/^Today: 4\.5 kWh · 4\.94 PLN · Tariff cała doba.* · HA Tools Email$/);
   const next=household({language:'en',opts:{kwh:'6.25'}});card.hass=next;
-  assert.equal(tile().querySelector('[data-smart-import]').textContent,'6.3 kWh · 4.94 PLN');
+  assert.equal(value().textContent,'6.3 kWh · 4.94 PLN');
   const {hass:own}=ownHass();Object.assign(own,{entities:hass.entities,states:{...own.states,...hass.states}});
   const measured=mount(w,{variant:'tile',...explicitConfig({currency:'PLN',energy_price:2})},own);await settle(measured);await delay(20);
-  assert.equal(measured.shadowRoot.querySelector('[data-smart-simple] h2').textContent,'Smart Reports');
+  assert.equal(measured.shadowRoot.querySelector('.hat-l-name').textContent,'Smart Reports');
   assert.match(measured.shadowRoot.querySelector('[data-smart-open]').title,/^7 days: /);
-  assert.doesNotMatch(measured.shadowRoot.querySelector('[data-smart-import]').textContent,/4.5 kWh/);
+  assert.doesNotMatch(measured.shadowRoot.querySelector('.hat-l-value').textContent,/4.5 kWh/);
  }finally{w.close();}
 });
 
@@ -265,16 +270,16 @@ const cssOf=root=>[...root.querySelectorAll('style')].map(style=>style.textConte
 test('narrow tile and narrow button keep only the kWh value; the cost is a separate part, never cut with an ellipsis',async()=>{
  const dom=loadRuntime(),w=dom.window;try{
   const tileCard=mount(w,{variant:'tile'},household());await delay(30);
-  const value=tileCard.shadowRoot.querySelector('[data-smart-import]');
+  const value=tileCard.shadowRoot.querySelector('.hat-l-value');
   assert.equal(value.textContent,'4,5 kWh · 4,94 zł','the whole line stays the text and the tooltip source');
   assert.equal(value.firstChild.nodeType,3);assert.equal(value.firstChild.textContent,'4,5 kWh');
   assert.equal(value.querySelector('[data-smart-rest]').textContent,' · 4,94 zł');
-  assert.match(cssOf(tileCard.shadowRoot),/@container smart-report \(max-width:140px\)\{[^@]*\[data-smart-simple=tile\] \[data-smart-rest\]\{display:none\}/);
+  assert.match(cssOf(tileCard.shadowRoot),/@container \(max-width:140px\)\{[^}]*\.hat-l\[data-variant=tile\] \[data-smart-rest\]\{display:none\}\}/);
   const button=mount(w,{variant:'button'},household());await delay(30);
   const line=button.shadowRoot.querySelector('.hat-l-value');
   assert.equal(line.textContent,'4,5 kWh · 4,94 zł');assert.equal(line.querySelector('[data-smart-rest]').textContent,' · 4,94 zł');
   assert.match(button.shadowRoot.querySelector('[data-hat-open]').getAttribute('aria-label'),/^Smart Reports, 4,5 kWh · 4,94 zł, /,'the spoken label keeps the cost');
-  assert.match(cssOf(button.shadowRoot),/@container \(max-width:140px\)\{\.hat-l\[data-variant=button\] \[data-smart-rest\]\{display:none\}\}/);
+  assert.match(cssOf(button.shadowRoot),/@container \(max-width:140px\)\{\.hat-l\[data-variant=button\] \[data-smart-rest\],\.hat-l\[data-variant=tile\] \[data-smart-rest\]\{display:none\}\}/);
   // Without a kWh part there is nothing to split.
   const empty=mount(w,{variant:'button'},household({opts:{kwh:'unknown',cost:'unknown',label:''}}));await delay(30);
   assert.equal(empty.shadowRoot.querySelector('[data-smart-rest]'),null);
@@ -289,21 +294,20 @@ test('tile and button agree: same name source, same state and state colour, no "
   for(const [opts,state] of [[{},'ok'],[{classification:'expensive',label:'Szczyt'},'warn']]){
    const hass=household({opts});
    const button=mount(w,{variant:'button',name:'Raporty'},hass),tile=mount(w,{variant:'tile',name:'Raporty'},hass);await delay(30);
-   const surface=button.shadowRoot.querySelector('.hat-l'),section=tile.shadowRoot.querySelector('[data-smart-simple]');
-   assert.equal(section.querySelector('h2').textContent,button.shadowRoot.querySelector('.hat-l-name').textContent);
-   assert.equal(section.querySelector('h2').textContent,'Raporty');
-   assert.equal(surface.dataset.state,state);assert.equal(section.dataset.smartState,state);
+   const surface=button.shadowRoot.querySelector('.hat-l'),tileSurface=tile.shadowRoot.querySelector('.hat-l');
+   assert.equal(tile.shadowRoot.querySelector('.hat-l-name').textContent,button.shadowRoot.querySelector('.hat-l-name').textContent);
+   assert.equal(tile.shadowRoot.querySelector('.hat-l-name').textContent,'Raporty');
+   assert.equal(surface.dataset.state,state);assert.equal(tileSurface.dataset.state,state);
   }
   const plain=mount(w,{variant:'tile'},household());await delay(30);
-  assert.equal(plain.shadowRoot.querySelector('[data-smart-simple] h2').textContent,'Smart Reports');
+  assert.equal(plain.shadowRoot.querySelector('.hat-l-name').textContent,'Smart Reports');
   const css=cssOf(plain.shadowRoot);
-  assert.match(css,/\[data-smart-simple=tile\] ha-icon\{[^}]*color:var\(--ha-tools-accent,var\(--sr-tile-state\)\);background:color-mix\(in srgb,var\(--ha-tools-accent,var\(--sr-tile-state\)\) 18%,transparent\)/,'the icon uses the state colour like the button');
-  assert.match(css,/\[data-smart-simple=tile\]\[data-smart-state=ok\]\{--sr-tile-state:var\(--success-color,#43a047\)\}/);
-  assert.match(css,/\[data-smart-simple=tile\]\[data-smart-state=warn\]\{--sr-tile-state:var\(--warning-color,#ffa600\)\}/);
-  assert.doesNotMatch(css,/\[data-smart-simple=tile\] ha-icon\{[^}]*color:var\(--primary-color\)/);
+  // The module colours the glyph with the state for warn and error, on the tile as on the button.
+  assert.match(css,/\.hat-l\[data-state=warn\],\.hat-l\[data-state=error\]\{--hat-l-glyph:var\(--hat-l-accent\)\}/);
+  assert.match(css,/\.hat-l\[data-variant=button\] \.hat-l-icon,\.hat-l\[data-variant=tile\] \.hat-l-icon\{[^}]*color:var\(--hat-l-glyph\)/);
   // No data from any source: idle, the neutral colour.
   const none=mount(w,{variant:'tile'},household({opts:{kwh:'unknown',cost:'unknown',label:'',classification:'unknown'}}));await delay(30);
-  assert.equal(none.shadowRoot.querySelector('[data-smart-simple]').dataset.smartState,'idle');
+  assert.equal(none.shadowRoot.querySelector('.hat-l').dataset.state,'idle');
  }finally{w.close();}
 });
 

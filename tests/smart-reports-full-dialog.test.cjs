@@ -23,7 +23,7 @@ for(const variant of ['tile','compact'])test(`${variant}: Open report opens the 
   open.focus();open.click();
   const dialog=f.w.document.querySelector(DIALOG);assert.ok(dialog,'the full-card dialog opened');
   // The small card stays small: same summary, same size, no "Back to summary".
-  assert.ok(root.querySelector(`[data-smart-simple="${variant}"]`),'the summary is still shown');
+  assert.ok(root.querySelector(variant==='tile'?'.hat-l[data-variant="tile"]':`[data-smart-simple="${variant}"]`),'the summary is still shown');
   assert.equal(root.querySelector('[data-smart-back]'),null);
   assert.equal(root.querySelector('.header').hidden,true);
   assert.equal(heightOf(f.card),size);assert.equal(JSON.stringify(f.card.getGridOptions()),grid);

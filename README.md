@@ -43,13 +43,14 @@ warning. Household members see the same values; the button makes no WebSocket
 call for them. Without the HA Tools Email sensors the Button shows this card's
 own report for its period, or **Unknown**. A Tile or Compact whose own report
 has no complete total shows the same sensors' values for today instead of dashes
-(Compact labels them **Today**). Tile uses the Button's name and state colour.
+(Compact labels them **Today**). Tile looks like the Button: the same icon
+circle, name and state sizes, state colour and the theme's button shadow.
 Below 240 px the Button drops the tariff line; at 140 px or less the Button and
 the Tile show only the energy value, and the cost stays in the tooltip and the
 spoken label.
 Tap opens the full report in a window over the dashboard, titled with the
-card's `name` or `title`; Esc, Back or Close returns focus to the button. Tile
-and Compact open the same window from **Open report** and stay small.
+card's `name` or `title`; Esc, Back or Close returns focus to the button. A tap
+on the Tile and **Open report** on Compact open the same window; both stay small.
 
 ```yaml
 # Half-width button next to the Energy Optimizer button

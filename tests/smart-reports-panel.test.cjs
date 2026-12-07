@@ -12,7 +12,9 @@ async function setup({native=true,preview=false,deferOwner=false,reuseOwner=fals
  // Installed HA 2026.10.1 app.14aa97223db841e4.js, modules 47269/7908:
  // dialog-closed blurs synchronously, then restores captured targets after rAF + timer.
  if(managerFocus)ha.addEventListener('dialog-closed',()=>{const target=closedFocusTarget;deepActive(w.document)?.blur();w.requestAnimationFrame(()=>w.setTimeout(()=>target?.focus(),0));});
- card.preview=preview;card.setConfig(explicitConfig({variant:'tile',tap_target:'panel',future:{keep:true},...config}));card._period='30d';card._energyView='costs';ha.append(card);w.document.body.append(ha);card.hass=hass;for(let i=0;i<4;i++)await delay();
+ // 4.4.1: compact re-renders its opener on a report refresh, which these focus cases need; the tile is drawn by
+ // the shared module, keeps its opener across refreshes and has its own case at the end.
+ card.preview=preview;card.setConfig(explicitConfig({variant:'compact',tap_target:'panel',future:{keep:true},...config}));card._period='30d';card._energyView='costs';ha.append(card);w.document.body.append(ha);card.hass=hass;for(let i=0;i<4;i++)await delay();
  return {w,dom,ha,card,hass,requests,async open(){const open=card.shadowRoot.querySelector('[data-smart-open]');open.focus();open.click();for(let i=0;i<4;i++)await delay();return w.document.querySelector('ha-tools-smart-report-panel-dialog-v53');},close(){ha.remove();w.close();}};
 }
 test('Panel target opens a real full Smart child for a reader and preserves selection without expanding source',async()=>{
@@ -89,5 +91,18 @@ for(const change of ['focus','input','route','identity','connection','detach-rea
   if(change==='focus')assert.equal(deepActive(f.w.document),other);
   else if(change==='new-dialog')assert.equal(deepActive(f.w.document),owner.querySelector('[data-smart-panel-close]'));
   else assert.notEqual(deepActive(f.w.document),f.card.shadowRoot.querySelector('[data-smart-open]'));
+ }finally{f.close();}
+});
+
+for(const action of ['click','cancel'])test(`Tile opens the panel from the module surface and HA's manager ${action} returns focus to it`,async()=>{
+ const f=await setup({managerFocus:true,config:{variant:'tile'}});try{
+  const surface=f.card.shadowRoot.querySelector('.hat-l[data-variant="tile"] [data-hat-open][data-smart-open]');assert.ok(surface,'the tile opener is the module surface');
+  const owner=await f.open();assert.ok(owner);assert.equal(f.requests.length,1);
+  assert.equal(f.card.shadowRoot.querySelector('[data-smart-simple]'),null,'the tile never expands');
+  f.card._refreshThrottleMs=0;f.card.hass={...f.hass};f.card._scheduleRefresh(true);for(let i=0;i<6;i++)await delay();
+  if(action==='click')owner.querySelector('[data-smart-panel-close]').click();
+  else owner.querySelector('dialog').dispatchEvent(new f.w.Event('cancel',{cancelable:true}));
+  await afterManager(f.w);
+  assert.equal(deepActive(f.w.document),f.card.shadowRoot.querySelector('[data-smart-open]'));
  }finally{f.close();}
 });

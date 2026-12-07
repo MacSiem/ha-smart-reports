@@ -4,9 +4,10 @@ All notable changes to **Smart Reports** are documented here.
 
 ## 4.4.1 (2026-12-07)
 
-- **Open report** on a Tile or Compact card no longer turns the small card into the whole report in place (on a phone that made one card more than 11,000 px tall). The full report now opens in a window over the dashboard, like the Button, titled with the card's `name`, then its `title`. Esc, Back or Close returns focus to **Open report**. The period and the Calendar choice you make in the window carry back to the summary. `tap_target: more-info`, `navigate` and `panel` work as before.
+- A tap on a Tile, or **Open report** on a Compact card, no longer turns the small card into the whole report in place (on a phone that made one card more than 11,000 px tall). The full report now opens in a window over the dashboard, like the Button, titled with the card's `name`, then its `title`. Esc, Back or Close returns focus to the card. The period and the Calendar choice you make in the window carry back to the summary. `tap_target: more-info`, `navigate` and `panel` work as before.
 - In that window the report shows its title once, in the window header; the Recorder label and **Settings** stay in the report header.
 - The window keeps keyboard focus inside while it is open, leaves the dashboard behind it inert, and returns focus to the card even if the card refreshed meanwhile. Button and Tile follow the Bubble Card button more closely (icon circle, text sizes and the theme's button shadow).
+- Tile now matches the Button and Bubble Card's button: the same icon circle, name and state sizes, state colour on the icon and the theme's button shadow. A narrow Tile still shows only the energy value, never cut.
 - Household members (users who are not administrators) no longer see the **Open Energy configuration** link, which leads to an administrator-only page; the explanation stays.
 - In the visual editor, **Open report in** now offers **Window over the dashboard** instead of **This card**.
 - Cards without a size (`variant`) look exactly as in 4.4.0.
