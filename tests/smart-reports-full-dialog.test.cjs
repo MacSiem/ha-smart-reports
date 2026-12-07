@@ -1,6 +1,6 @@
 'use strict';
 // 4.4.1: tile and compact open the full report in the shared full-card dialog
-// (card layout 1.0.2) instead of expanding the small card in place; inside the
+// (card layout 1.0.2 and later) instead of expanding the small card in place; inside the
 // dialog the card hides only its own title (show_title: false).
 const test=require('node:test'),assert=require('node:assert/strict');
 const {loadRuntime,makeHass,explicitConfig,metadata,calendarSeries,delay}=require('./helpers/smart-reports-harness.cjs');
