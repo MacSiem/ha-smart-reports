@@ -10,7 +10,7 @@ Smart Reports 4.3 pokazuje energię i koszty z historii Home Assistant, stan aut
 
 Podstawowa karta wymaga Home Assistant 2024.1.0 lub nowszego. Opcjonalny **Kalendarz · Energia HA** korzysta z HA Tools Email 2.4.2 lub nowszego; ten backend wymaga HA 2024.7.0. Sam backend raportów kalendarzowych nie wymaga skonfigurowania SMTP.
 
-Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Email & Reports 4.9.7 zawiera Smart Reports 4.3.2 z tego repozytorium (rozmiar Przycisk trafi tam razem z aktualizacją do Smart Reports 4.4.0); wersje 4.9.6 i starsze zawierały starszą kopię z etykietą 4.3.0, różną od tego pliku. Przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
+Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Email & Reports 4.10.1 zawiera Smart Reports 4.4.0 z tego repozytorium (okno pełnego raportu dla Kafelka i Skrótu z wersji 4.4.1 trafi tam z kolejną aktualizacją); wersje 4.9.6 i starsze zawierały starszą kopię z etykietą 4.3.0, różną od tego pliku. Przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
 
 ## Które narzędzie HA Tools wybrać?
 
@@ -98,7 +98,7 @@ default_tab: energy
 show_help: true
 ```
 
-To konfiguracja istniejącego wariantu. Przy `tap_target: full` raport rozwija się w tej samej karcie. Kalendarz wybierasz dopiero wewnątrz pełnego raportu. Gdy Energia jest włączona, Compact i Tile zachowują skrót energii również wtedy, gdy początkową zakładką pełnego raportu są Automatyzacje lub System.
+To konfiguracja istniejącego wariantu. Przy `tap_target: full` pełny raport otwiera się w oknie nad dashboardem, a mała karta zachowuje swój rozmiar; okres i wybór Kalendarza z okna wracają do skrótu po jego zamknięciu. Kalendarz wybierasz dopiero wewnątrz pełnego raportu. Gdy Energia jest włączona, Compact i Tile zachowują skrót energii również wtedy, gdy początkową zakładką pełnego raportu są Automatyzacje lub System.
 
 | Pole PL / EN | Klucz / Key | Wartości / Values | Domyślnie / Default |
 |---|---|---|---|
@@ -178,7 +178,7 @@ tap_entity: sensor.energy_today  # czujnik „Energia dziś” z HA Tools Email
 
 Kafelek i Skrót przyjmują też `appearance` (`card`, `flat`, `pill`), `accent`, `icon`, `name`, `show_icon`, `show_name` i `show_state`. Nieprawidłowe wartości tych nowych opcji kończą się komunikatem; wartości akceptowane przez wcześniejszą wersję działają jak dotąd.
 
-W edytorze ustaw **Początkowy raport** oraz **Otwórz raport**: w tej karcie albo w pełnym oknie. Zamknięcie okna lub powrót ze szczegółów przywraca fokus do przycisku otwarcia. Zmiana wariantu nie usuwa pozostałych ustawień karty.
+W edytorze ustaw **Początkowy raport** oraz **Otwórz raport**: w oknie nad dashboardem albo w pełnym oknie raportu. Zamknięcie okna lub powrót ze szczegółów przywraca fokus do przycisku otwarcia. Zmiana wariantu nie usuwa pozostałych ustawień karty.
 
 Administrator może w pełnej karcie użyć **Dodaj do mojego dashboardu**, wybrać istniejący dashboard i widok, obejrzeć podgląd oraz nacisnąć **Dodaj**. Obsługiwane są Sections, Masonry i pusty Panel. Widoki YAML, strategie i zajęty Panel pozostają tylko do odczytu.
 

@@ -47,8 +47,9 @@ has no complete total shows the same sensors' values for today instead of dashes
 Below 240 px the Button drops the tariff line; at 140 px or less the Button and
 the Tile show only the energy value, and the cost stays in the tooltip and the
 spoken label.
-Tap opens the full report in a window;
-Esc, Back or Close returns focus to the button.
+Tap opens the full report in a window over the dashboard, titled with the
+card's `name` or `title`; Esc, Back or Close returns focus to the button. Tile
+and Compact open the same window from **Open report** and stay small.
 
 ```yaml
 # Half-width button next to the Energy Optimizer button
@@ -87,8 +88,9 @@ appearance: flat
 ```
 
 `default_tab` selects Energy, Automations or System when opening the full report.
-`tap_target: full` expands the same card; `tap_target: panel` opens a full report
-window owned by Home Assistant, with current access checks and the selected
+`tap_target: full` opens the full report in a window over the dashboard (the
+small card keeps its size; the period and Calendar choice you make there carry
+back to it); `tap_target: panel` opens a full report window owned by Home Assistant, with current access checks and the selected
 report period. It does not create a sidebar panel. Back or Close returns focus.
 The optional **How to read the report** disclosure belongs to Full only.
 
@@ -523,8 +525,8 @@ tariffs remain unconfirmed and the card does not guess historical prices.
 
 The Email & Reports bundle also defines `ha-smart-reports`. If both resources
 are registered, the first loaded definition wins for the browser session.
-Email & Reports 4.9.7 bundles Smart Reports 4.3.2 from this repository (the Button
-size arrives there with its next update to Smart Reports 4.4.0); 4.9.6 and
+Email & Reports 4.10.1 bundles Smart Reports 4.4.0 from this repository (the
+4.4.1 window for Tile and Compact arrives there with its next update); 4.9.6 and
 earlier bundled an older copy labelled 4.3.0 that differs from this file, so
 with those versions the card you see depends on resource load order.
 Keep only one Smart-providing resource, then reload the browser. When another

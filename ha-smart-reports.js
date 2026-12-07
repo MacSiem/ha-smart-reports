@@ -1,13 +1,13 @@
 /**
  * Home Assistant Smart Reports Card
  * Recorder-backed energy reports, automation statistics, and system overview.
- * Version: 4.4.0
+ * Version: 4.4.1
  */
 
 (function registerHASmartReports() {
   'use strict';
 
-  const SMART_REPORTS_VERSION = '4.4.0';
+  const SMART_REPORTS_VERSION = '4.4.1';
   const existingSmartReports = customElements.get('ha-smart-reports');
   if (existingSmartReports) {
     // The first definition wins for the browser session. Say so once when another
@@ -992,7 +992,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
 
   // END mirror shared/ha-tools-tariff-host.js
 
-  const VERSION = '4.4.0';
+  const VERSION = '4.4.1';
   const VALID_PERIODS = new Set(['1d', '7d', '30d']);
   // Recorder long-term statistics are hourly and compiled shortly after each full hour.
   // Background (hass-driven) refreshes reread them once per hour bucket plus one
@@ -1139,7 +1139,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
     "Automations and System show the current HA state. The energy-report period does not change those views.": "Automatyzacje i System pokazują bieżący stan HA. Okres raportu energii nie zmienia tych widoków.",
     "Show help": "Pokaż pomoc",
     "Open report in": "Otwórz raport",
-    "This card": "W tej karcie",
+    "Window over the dashboard": "Okno nad dashboardem",
     "Full report window": "Pełny raport w oknie",
     "Administrator access is required.": "Wymagany jest dostęp administratora.",
     "Automations": "Automatyzacje",
@@ -7449,7 +7449,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       for (const [value, text] of [['dashboard', 'Energy Dashboard'], ['explicit', 'Explicit statistics']]) { const option = document.createElement('option'); option.value = value; option.textContent = translate(this._hass, text); mode.appendChild(option); }
       mode.value = this._config.energy_source_mode === 'explicit' ? 'explicit' : 'dashboard'; modeLabel.appendChild(mode); this.shadowRoot.appendChild(modeLabel);
       const pl=String(this._language||'').startsWith('pl');
-      for(const [id,key,label,choices] of [['cf_tap_target','tap_target','Open report in',[['full','This card'],['panel','Full report window'],['more-info',pl?'Szczegóły encji':'Entity details'],['navigate',pl?'Otwórz widok':'Open view']]],['cf_variant','variant','View',[['',pl?'Bez zmian (dotychczasowy układ)':'Unchanged (earlier layout)'],['full','Full'],['compact','Compact'],['tile','Tile'],['button',pl?'Przycisk':'Button']]],['cf_default_tab','default_tab','Initial report',[['energy','Energy'],['automations','Automations'],['system','System']]]]){
+      for(const [id,key,label,choices] of [['cf_tap_target','tap_target','Open report in',[['full','Window over the dashboard'],['panel','Full report window'],['more-info',pl?'Szczegóły encji':'Entity details'],['navigate',pl?'Otwórz widok':'Open view']]],['cf_variant','variant','View',[['',pl?'Bez zmian (dotychczasowy układ)':'Unchanged (earlier layout)'],['full','Full'],['compact','Compact'],['tile','Tile'],['button',pl?'Przycisk':'Button']]],['cf_default_tab','default_tab','Initial report',[['energy','Energy'],['automations','Automations'],['system','System']]]]){
         const wrap=document.createElement('label');wrap.textContent=translate(this._hass,label);const select=document.createElement('select');select.id=id;
         for(const [value,text] of choices){const option=document.createElement('option');option.value=value;option.textContent=translate(this._hass,text);select.append(option);}
         // An empty size removes `variant`, so legacy compact:true comes back unchanged.

@@ -2,6 +2,15 @@
 
 All notable changes to **Smart Reports** are documented here.
 
+## 4.4.1 (2026-12-07)
+
+- **Open report** on a Tile or Compact card no longer turns the small card into the whole report in place (on a phone that made one card more than 11,000 px tall). The full report now opens in a window over the dashboard, like the Button, titled with the card's `name`, then its `title`. Esc, Back or Close returns focus to **Open report**. The period and the Calendar choice you make in the window carry back to the summary. `tap_target: more-info`, `navigate` and `panel` work as before.
+- In that window the report shows its title once, in the window header; the Recorder label and **Settings** stay in the report header.
+- The window keeps keyboard focus inside while it is open, leaves the dashboard behind it inert, and returns focus to the card even if the card refreshed meanwhile. Button and Tile follow the Bubble Card button more closely (icon circle, text sizes and the theme's button shadow).
+- Household members (users who are not administrators) no longer see the **Open Energy configuration** link, which leads to an administrator-only page; the explanation stays.
+- In the visual editor, **Open report in** now offers **Window over the dashboard** instead of **This card**.
+- Cards without a size (`variant`) look exactly as in 4.4.0.
+
 ## 4.4.0 (2026-12-06)
 
 - New **Button** size (`variant: button`): one 56 px row like a bubble button, with today's energy and cost and the tariff zone, for example "4,5 kWh · 4,94 zł · Taryfa cała doba". The values come from the HA Tools Email energy sensors, in exactly the format of the Energy Optimizer 4.1.0 button, so the two buttons agree side by side. Household members see the same line; the button makes no WebSocket call for it. Without those sensors the button shows the card's own report for its period, or **Unknown**. Tap opens the full report in a window (Esc, Back or Close returns to the button).
