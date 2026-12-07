@@ -192,7 +192,9 @@ test('tile and compact take the 4.4.0 appearance options; configs without them k
   assert.equal(card.dataset.smartAppearance,'pill');assert.equal(card.dataset.smartSize,'tile');
   assert.equal(tile.dataset.smartHide,'state');assert.equal(tile.dataset.smartAccent,'theme');
   assert.equal(root.querySelector('ha-icon').getAttribute('icon'),'mdi:flash');assert.equal(root.querySelector('[data-smart-simple] h2').textContent,'Prąd');
-  root.querySelector('[data-smart-open]').click();assert.equal(card.hasAttribute('data-smart-appearance'),false,'the expanded full report has no small-card appearance');
+  root.querySelector('[data-smart-open]').click();const full=w.document.querySelector('ha-tools-full-card-dialog-v1').card;
+  assert.equal(full.shadowRoot.querySelector('.card').hasAttribute('data-smart-appearance'),false,'the full report in the dialog has no small-card appearance');
+  assert.equal(card.dataset.smartAppearance,'pill','the tile keeps its own look');w.document.querySelector('ha-tools-full-card-dialog-v1').close();
   const compact=mount(w,{variant:'compact',appearance:'flat',show_name:false,...explicitConfig()},hass);await delay(20);
   assert.equal(compact.shadowRoot.querySelector('.card').dataset.smartAppearance,'flat');assert.equal(compact.shadowRoot.querySelector('[data-smart-simple]').dataset.smartHide,'name');
  }finally{w.close();}

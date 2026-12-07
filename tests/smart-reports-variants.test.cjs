@@ -28,9 +28,13 @@ test('compact uses the accepted report and three largest measured changes with n
  assert.match(summary.querySelector('[data-smart-import]').textContent,/kWh/);assert.match(summary.querySelector('[data-smart-cost]').textContent,/PLN|zł/);const changes=[...summary.querySelectorAll('[data-smart-change]')];assert.equal(changes.length,3);assert.match(changes[0].textContent,/sensor.b/);assert.match(changes[1].textContent,/sensor.d/);assert.match(changes[2].textContent,/sensor.a/);assert.ok(summary.querySelector('[data-smart-comparison]'));assert.equal(summary.querySelectorAll('button').length,1);
  }finally{f.close();}
 });
-test('tile exposes one headline and opens full with keyboard focus; Back restores the opener without extra statistics reads',async()=>{
- const f=await setup({variant:'tile'});try{let root=f.card.shadowRoot;const s=root.querySelector('[data-smart-simple="tile"]');assert.ok(s);assert.equal(s.querySelectorAll('button').length,1);assert.equal(s.querySelector('[data-smart-change]'),null);const before=f.hass.calls.filter(m=>m.type.startsWith('recorder/')).length;const open=s.querySelector('button');open.focus();open.click();const back=root.querySelector('[data-smart-back]');assert.ok(back);assert.equal(root.activeElement,back);assert.equal(root.querySelector('[data-smart-simple]'),null);back.click();assert.equal(root.activeElement,root.querySelector('[data-smart-open]'));assert.equal(f.hass.calls.filter(m=>m.type.startsWith('recorder/')).length,before);
- }finally{f.close();}
+test('tile exposes one headline and opens the full report in the dialog; closing restores the opener without extra summary reads',async()=>{
+ // 4.4.1: the full report opens in the shared dialog; the tile is never replaced in place.
+ const f=await setup({variant:'tile'});try{let root=f.card.shadowRoot;const s=root.querySelector('[data-smart-simple="tile"]');assert.ok(s);assert.equal(s.querySelectorAll('button').length,1);assert.equal(s.querySelector('[data-smart-change]'),null);const open=s.querySelector('button');open.focus();open.click();
+ const dialog=f.w.document.querySelector('ha-tools-full-card-dialog-v1');assert.ok(dialog);assert.equal(root.querySelector('[data-smart-back]'),null);assert.equal(root.querySelector('[data-smart-simple]'),s);
+ for(let i=0;i<8;i++)await delay();const before=f.hass.calls.filter(m=>m.type.startsWith('recorder/')).length;
+ dialog.close();assert.equal(root.activeElement,root.querySelector('[data-smart-open]'));for(let i=0;i<8;i++)await delay();assert.equal(f.hass.calls.filter(m=>m.type.startsWith('recorder/')).length,before,'an unchanged selection needs no new summary read');
+ }finally{f.w.document.querySelector('ha-tools-full-card-dialog-v1')?.close();f.close();}
 });
 test('simple summaries clear accepted data immediately when the current user changes',async()=>{
  const f=await setup({variant:'compact'});try{assert.match(f.card.shadowRoot.querySelector('[data-smart-import]').textContent,/kWh/);f.hass.user.id='other';f.card.hass=f.hass;assert.doesNotMatch(f.card.shadowRoot.querySelector('[data-smart-simple]').textContent,/1,680|3,360/);assert.equal(f.card._energyViewState.status,'idle');}finally{f.close();}
@@ -41,15 +45,16 @@ test('compact alias and editor keep unknown keys, selected variant and title car
  }finally{f.close();}
 });
 
-test('HA can attach a card before setConfig without a phantom Back action; Back label follows language changes',async()=>{
+test('HA can attach a card before setConfig without a phantom Back action; the full-report dialog follows the language',async()=>{
  const dom=loadRuntime(),w=dom.window,card=w.document.createElement('ha-smart-reports');try{
  w.document.body.append(card);card.hass=makeHass();assert.equal(card.shadowRoot.querySelector('[data-smart-back]'),null);
- card.setConfig({variant:'tile'});card.hass=makeHass();card.shadowRoot.querySelector('[data-smart-open]').click();const back=card.shadowRoot.querySelector('[data-smart-back]');assert.equal(back.textContent,'Back to summary');back.focus();const pl=makeHass();pl.language='pl-PL';card.hass=pl;assert.equal(back.textContent,'Wróć do skrótu');
+ card.setConfig({variant:'tile'});const pl=makeHass();pl.language='pl-PL';card.hass=pl;card.shadowRoot.querySelector('[data-smart-open]').click();assert.equal(card.shadowRoot.querySelector('[data-smart-back]'),null);
+ const dialog=w.document.querySelector('ha-tools-full-card-dialog-v1');assert.equal(dialog.shadowRoot.querySelector('[data-close]').getAttribute('aria-label'),'Zamknij');dialog.close();
  }finally{card.remove();w.close();}
 });
 
 test('energy summaries remain usable with a different initial full tab and after returning from System',async()=>{
- const f=await setup({variant:'compact',default_tab:'system'});try{const r=f.card.shadowRoot;assert.equal(f.card._activeTab,'energy');assert.match(r.querySelector('[data-smart-import]').textContent,/kWh/);r.querySelector('[data-smart-open]').click();assert.equal(f.card._activeTab,'system');r.querySelector('[data-smart-back]').click();assert.equal(f.card._activeTab,'energy');assert.match(r.querySelector('[data-smart-import]').textContent,/kWh/);
+ const f=await setup({variant:'compact',default_tab:'system'});try{const r=f.card.shadowRoot;assert.equal(f.card._activeTab,'energy');assert.match(r.querySelector('[data-smart-import]').textContent,/kWh/);r.querySelector('[data-smart-open]').click();const dialog=f.w.document.querySelector('ha-tools-full-card-dialog-v1');assert.equal(dialog.card._activeTab,'system','the full report starts on the initial tab');assert.equal(f.card._activeTab,'energy');dialog.close();assert.equal(f.card._activeTab,'energy');assert.match(r.querySelector('[data-smart-import]').textContent,/kWh/);
  f.card.setConfig({variant:'compact',show_energy:false});assert.doesNotMatch(r.querySelector('[data-smart-simple]').textContent,/Loading/);assert.ok(r.querySelector('[data-smart-open]'));
  }finally{f.close();}
 });
@@ -65,5 +70,5 @@ test('Tile and Compact preserve a small nonzero amount rather than showing zero'
 });
 
 test('Tile provides a themed icon and one accessible full-surface action with complete state text',async()=>{
- const f=await setup({variant:'tile'});try{const r=f.card.shadowRoot,s=r.querySelector('[data-smart-simple]'),icon=s.querySelector('ha-icon'),button=s.querySelector('[data-smart-open]');assert.ok(icon);assert.equal(icon.getAttribute('icon'),'mdi:chart-box-outline');assert.equal(icon.getAttribute('aria-hidden'),'true');assert.equal(button.getAttribute('aria-label'),'Open report');assert.match(button.getAttribute('title'),/kWh.*PLN/);assert.equal(s.querySelectorAll('button').length,1);button.click();assert.ok(r.querySelector('[data-smart-back]'));}finally{f.close();}
+ const f=await setup({variant:'tile'});try{const r=f.card.shadowRoot,s=r.querySelector('[data-smart-simple]'),icon=s.querySelector('ha-icon'),button=s.querySelector('[data-smart-open]');assert.ok(icon);assert.equal(icon.getAttribute('icon'),'mdi:chart-box-outline');assert.equal(icon.getAttribute('aria-hidden'),'true');assert.equal(button.getAttribute('aria-label'),'Open report');assert.match(button.getAttribute('title'),/kWh.*PLN/);assert.equal(s.querySelectorAll('button').length,1);button.click();const dialog=f.w.document.querySelector('ha-tools-full-card-dialog-v1');assert.ok(dialog);dialog.close();}finally{f.close();}
 });

@@ -4779,6 +4779,26 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     tapAliases:{panel:'full'},
     fullGrid:{columns:12,min_rows:3,min_columns:6}, fullCardSize:5, compactCardSize:4,
   };
+  // 4.4.1: the report selection (tab, period, view, Calendar choice) crosses between
+  // a small card and the full card in its dialog as primitives only, like the
+  // report window's seed. The dialog creates and configures its card synchronously
+  // inside openFullCardDialog, so the seed is handed over for that one setConfig.
+  const smartSelectionV441 = value => {
+    value = value || {};
+    const selected = {tab:['energy','automations','system'].includes(value.tab) ? value.tab : null};
+    if (['1d','7d','30d'].includes(value.recordedPeriod)) selected.recordedPeriod = value.recordedPeriod;
+    if (['summary','devices','costs'].includes(value.energyView)) selected.energyView = value.energyView;
+    if (['recorded','calendar'].includes(value.analysisMode)) selected.analysisMode = value.analysisMode;
+    const calendar = value.calendarSelection;
+    if (calendar && ['day','week','month','year'].includes(calendar.period)) {
+      selected.calendarSelection = {period:calendar.period};
+      if (typeof calendar.anchor === 'string') selected.calendarSelection.anchor = calendar.anchor;
+      const comparisons = calendar.period === 'day' ? ['previous','same_weekday','mean7'] : ['previous','year_ago'];
+      if (comparisons.includes(calendar.comparison)) selected.calendarSelection.comparison = calendar.comparison;
+    }
+    return selected;
+  };
+  let smartDialogSeedV441 = null;
   const smartEscapeV44 = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   // Today's energy entities of HA Tools Email, found by platform and translation
   // key (never by entity_id). Reading them needs no WebSocket call, so household
@@ -5045,6 +5065,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       };
       if(initial)this._activeTab=this._availableTabs().includes(this._config.default_tab)?this._config.default_tab:this._availableTabs()[0]||null;
       if(initial&&this._simpleReport()){this._simpleFullTab=this._activeTab;if(this._config.show_energy)this._activeTab='energy';}
+      if(initial&&smartDialogSeedV441){const seed=smartDialogSeedV441;smartDialogSeedV441=null;
+        if(seed.tab)this._activeTab=seed.tab;if(seed.recordedPeriod)this._period=seed.recordedPeriod;if(seed.energyView)this._energyView=seed.energyView;if(seed.analysisMode)this._analysisMode=seed.analysisMode;
+        if(seed.calendarSelection)this._calendarHost=createSmartAnalysisHostV53({card:this,initialSelection:seed.calendarSelection});}
       this._observeReviewedExportSource();
       this._tariffGuard?.observe();
       this._energySourceCache.clear();
@@ -6693,9 +6716,6 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       root.getElementById('energyToolbar').hidden=simple||this._activeTab!=='energy'||this._analysisMode==='calendar';
       root.querySelector('[data-smart-access-settings]').hidden=simple||!this._canManageAccess();
       this._syncSupport();
-      let back=root.querySelector('[data-smart-back]');
-      if(!simple&&['tile','compact'].includes(this._config.variant)&&!back){back=document.createElement('button');back.type='button';back.className='action';back.dataset.smartBack='';back.textContent=String(languageOf(this._hass)).startsWith('pl')?'Wróć do skrótu':'Back to summary';back.addEventListener('click',()=>{this._simpleFullTab=this._activeTab;this._simpleExpanded=false;if(this._config.show_energy)this._activeTab='energy';this._syncTabs();if(this._activeTab==='energy'&&['idle','loading'].includes(this._energyViewState.status))this._scheduleRefresh(true);root.querySelector('[data-smart-open]')?.focus({preventScroll:true});});root.querySelector('.header').append(back);}
-      if(back){back.hidden=simple||this._config.variant==='full';back.textContent=String(languageOf(this._hass)).startsWith('pl')?'Wróć do skrótu':'Back to summary';}
     }
 
     _syncHelpV53() {
@@ -6775,7 +6795,44 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           focus(options){source.shadowRoot.querySelector('[data-smart-open]')?.focus(options);}
         });
       }
-      this._simpleExpanded=true;if(this._availableTabs().includes(this._simpleFullTab))this._activeTab=this._simpleFullTab;this._syncTabs();this.shadowRoot.querySelector('[data-smart-back]')?.focus({preventScroll:true});return true;
+      // 4.4.1: the full report opens in the shared full-card dialog; the small card never grows in place.
+      return this._openFullDialogV441(opener);
+    }
+
+    _openFullDialogV441(opener) {
+      if(this._fullDialogV44?.isConnected)return true;
+      const layout=this._layoutV44||{},title=typeof layout.name==='string'&&layout.name?layout.name:this._config.title;
+      smartDialogSeedV441=smartSelectionV441({tab:this._simpleFullTab||this._activeTab,recordedPeriod:this._period,energyView:this._energyView,analysisMode:this._analysisMode,calendarSelection:this._calendarHost?.selection()});
+      let dialog;
+      try{dialog=CARD_LAYOUT.openFullCardDialog(this,'ha-smart-reports',CARD_LAYOUT.fullConfigFor(this._rawConfigV44||{}),
+        {hass:this._hass,title,language:languageOf(this._hass),opener:opener||this.shadowRoot.querySelector('[data-smart-open]')});}
+      finally{smartDialogSeedV441=null;}
+      this._fullDialogV44=dialog;
+      dialog.addEventListener('closed',()=>this._fullDialogClosedV441(dialog),{once:true});
+      return true;
+    }
+
+    // What the user chose in the full report carries back to the summary, as the
+    // in-place view did before; focus goes to the current Open report button.
+    _fullDialogClosedV441(dialog) {
+      if(this._fullDialogV44===dialog)this._fullDialogV44=null;
+      const child=dialog.card;
+      if(!child||!this.isConnected||!this._scaffoldRendered)return;
+      const seed=smartSelectionV441({tab:child._activeTab,recordedPeriod:child._period,energyView:child._energyView,analysisMode:child._analysisMode,calendarSelection:child._calendarHost?.selection()});
+      if(seed.tab)this._simpleFullTab=seed.tab;
+      if(seed.energyView)this._energyView=seed.energyView;
+      const mode=seed.analysisMode||this._analysisMode,calendar=mode==='calendar'?JSON.stringify(seed.calendarSelection||null):null;
+      const before=mode==='calendar'?JSON.stringify(this._calendarHost?smartSelectionV441({calendarSelection:this._calendarHost.selection()}).calendarSelection||null:null):null;
+      const period=seed.recordedPeriod||this._period;
+      if(mode!==this._analysisMode||calendar!==before||period!==this._period){
+        this._invalidateEnergyRequest();this._calendarHost?.stop();this._calendarHost=null;
+        this._analysisMode=mode;this._period=period;
+        if(mode==='calendar'&&seed.calendarSelection)this._calendarHost=createSmartAnalysisHostV53({card:this,initialSelection:seed.calendarSelection});
+        const select=this.shadowRoot.getElementById('periodSelect');if(select)select.value=period;
+        this._syncTabs();if(mode==='recorded')this._scheduleRefresh(true);
+      }
+      const open=this.shadowRoot.querySelector('[data-smart-open]');
+      if(open?.isConnected&&this.shadowRoot.activeElement!==open)open.focus({preventScroll:true});
     }
 
     _renderSimpleReport(container,state,calendar=false){

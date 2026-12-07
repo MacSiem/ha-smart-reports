@@ -11,8 +11,12 @@ async function setup(response=()=>clone(fixture),config={},timeZone='UTC') {
  hass.user.is_active=true;hass.connection={connected:true,subscribeMessage:async(fn,m)=>{assert.equal(m.type,'ha_tools_email/subscribe_analysis_updates');listeners.add(fn);return ()=>{listeners.delete(fn);removed++;};}};
  card.setConfig(explicitConfig(config));w.document.body.append(card);card.hass=hass;
  if(card._refreshTimer!==null){w.clearTimeout(card._refreshTimer);card._refreshTimer=null;}
- const open=async()=>{const button=card.shadowRoot.querySelector('[data-smart-analysis="calendar"]');assert.ok(button,'visible calendar analysis entry');for(let i=0;i<12&&button.disabled;i++)await delay();assert.equal(button.disabled,false);button.click();for(let i=0;i<12;i++)await delay();};
- return {dom,w,card,hass,listeners,open,get removed(){return removed;},close(){card.remove();dom.window.close();}};
+ const open=async(target=card)=>{const button=target.shadowRoot.querySelector('[data-smart-analysis="calendar"]');assert.ok(button,'visible calendar analysis entry');for(let i=0;i<12&&button.disabled;i++)await delay();assert.equal(button.disabled,false);button.click();for(let i=0;i<12;i++)await delay();};
+ // 4.4.1: Compact opens the full report in the shared dialog; what is chosen there carries back to the summary.
+ const dialog=()=>w.document.querySelector('ha-tools-full-card-dialog-v1');
+ const full=async(calendar=true)=>{card.shadowRoot.querySelector('[data-smart-open]').click();const child=dialog().card;for(let i=0;i<6;i++)await delay();if(calendar&&child._analysisMode!=='calendar')await open(child);return child;};
+ const back=async()=>{dialog().close();for(let i=0;i<24;i++)await delay();};
+ return {dom,w,card,hass,listeners,open,full,back,dialog,get removed(){return removed;},close(){card.remove();dom.window.close();}};
 }
 test('standalone explicit preserves 7d and performs no shared-analysis read until chosen',async()=>{
  const h=await setup();try{assert.equal(h.card._period,'7d');assert.equal(h.hass.calls.filter(m=>m.type==='ha_tools_email/energy_analysis').length,0);assert.ok(h.card.shadowRoot.querySelector('[data-smart-analysis="calendar"]'));assert.equal(h.card._config.energy_source_mode,'explicit');}finally{h.close();}
@@ -48,24 +52,23 @@ test('calendar date options stay open when switching Chart to Data',async()=>{
  const h=await setup();try{await h.open();const r=h.card.shadowRoot;r.querySelector('[data-analysis-calendar-options]').open=true;r.querySelector('[data-analysis-action="view"][data-analysis-value="data"]').click();assert.equal(r.querySelector('[data-analysis-calendar-options]').open,true);}finally{h.close();}
 });
 
-test('compact reuses the accepted calendar totals, measured device changes and native full view without another analysis read',async()=>{
+test('compact shows the calendar totals and measured device changes chosen in the full report, and reopens it in Calendar',async()=>{
  const h=await setup(()=>clone(fixture),{variant:'compact'});try{
- h.card.shadowRoot.querySelector('[data-smart-open]').click();await h.open();
- const calls=h.hass.calls.filter(m=>m.type==='ha_tools_email/energy_analysis').length;
- h.card.shadowRoot.querySelector('[data-smart-back]').click();const r=h.card.shadowRoot,s=r.querySelector('[data-smart-simple="compact"]');assert.ok(s);assert.match(s.querySelector('[data-smart-import]').textContent,/240/);assert.match(s.querySelector('[data-smart-cost]').textContent,/241/);assert.equal(s.querySelectorAll('[data-smart-change]').length,1);assert.match(s.querySelector('[data-smart-change]').textContent,/Desk/);assert.match(s.querySelector('[data-smart-comparison]').textContent,/0/);assert.equal(r.querySelector('[data-analysis-chart]'),null);assert.equal(h.hass.calls.filter(m=>m.type==='ha_tools_email/energy_analysis').length,calls);
- s.querySelector('[data-smart-open]').click();assert.ok(r.querySelector('[data-analysis-chart]'));assert.equal(h.hass.calls.filter(m=>m.type==='ha_tools_email/energy_analysis').length,calls);
+ const child=await h.full();assert.ok(child.shadowRoot.querySelector('[data-analysis-chart]'));
+ await h.back();const r=h.card.shadowRoot,s=r.querySelector('[data-smart-simple="compact"]');assert.ok(s);assert.equal(h.card._analysisMode,'calendar');assert.match(s.querySelector('[data-smart-import]').textContent,/240/);assert.match(s.querySelector('[data-smart-cost]').textContent,/241/);assert.equal(s.querySelectorAll('[data-smart-change]').length,1);assert.match(s.querySelector('[data-smart-change]').textContent,/Desk/);assert.match(s.querySelector('[data-smart-comparison]').textContent,/0/);assert.equal(r.querySelector('[data-analysis-chart]'),null,'the summary never grows into the full report');
+ const again=await h.full(false);assert.equal(again._analysisMode,'calendar','the next full report starts in Calendar');assert.ok(again.shadowRoot.querySelector('[data-analysis-chart]'));h.dialog().close();
  }finally{h.close();}
 });
 
 test('revoked calendar in Compact still offers a safe route to the available full report',async()=>{
- const h=await setup(()=>clone(fixture),{variant:'compact'});try{h.card.shadowRoot.querySelector('[data-smart-open]').click();await h.open();h.card.shadowRoot.querySelector('[data-smart-back]').click();
- const call=h.hass.callWS;h.hass.callWS=function(m){return m.type==='ha_tools_email/feature_capabilities'?Promise.resolve({status:'ready',revision:1,capabilities:{energy_analysis:{visible:true,read:false}}}):call.call(this,m);};h.card.hass=h.hass;for(let i=0;i<18;i++)await delay();const root=h.card.shadowRoot;assert.ok(root.querySelector('[data-smart-open]'));assert.doesNotMatch(root.querySelector('[data-smart-simple]').textContent,/240|241/);root.querySelector('[data-smart-open]').click();assert.ok(root.querySelector('[data-smart-analysis="recorded"]'));
+ const h=await setup(()=>clone(fixture),{variant:'compact'});try{await h.full();await h.back();
+ const call=h.hass.callWS;h.hass.callWS=function(m){return m.type==='ha_tools_email/feature_capabilities'?Promise.resolve({status:'ready',revision:1,capabilities:{energy_analysis:{visible:true,read:false}}}):call.call(this,m);};h.card.hass=h.hass;for(let i=0;i<18;i++)await delay();const root=h.card.shadowRoot;assert.ok(root.querySelector('[data-smart-open]'));assert.doesNotMatch(root.querySelector('[data-smart-simple]').textContent,/240|241/);root.querySelector('[data-smart-open]').click();for(let i=0;i<6;i++)await delay();assert.ok(h.dialog().card.shadowRoot.querySelector('[data-smart-analysis="recorded"]'));h.dialog().close();
  }finally{h.close();}
 });
 
 test('Compact retains the selected mean-seven comparison and its measured device changes',async()=>{
  const h=await setup(m=>{const d=clone(fixture);if(m.comparison==='mean7'){d.context.comparison_kind='mean7';d.comparisons={mean7:clone(d.comparisons.previous)};d.comparisons.mean7.delta_kwh=12;d.comparisons.mean7.percent=5;d.comparisons.mean7.groups.devices['sensor.device'].delta_kwh=7;}return d;},{variant:'compact'});try{
- h.card.shadowRoot.querySelector('[data-smart-open]').click();await h.open();const r=h.card.shadowRoot;const comparison=r.querySelector('[data-analysis-action="comparison"]');comparison.value='mean7';comparison.dispatchEvent(new h.w.Event('change',{bubbles:true}));for(let i=0;i<18;i++)await delay();h.card.shadowRoot.querySelector('[data-smart-back]').click();const s=r.querySelector('[data-smart-simple]');assert.match(s.querySelector('[data-smart-comparison]').textContent,/12/);assert.match(s.querySelector('[data-smart-comparison]').textContent,/seven|7/);assert.match(s.querySelector('[data-smart-change]').textContent,/7 kWh/);
+ const child=await h.full();const comparison=child.shadowRoot.querySelector('[data-analysis-action="comparison"]');comparison.value='mean7';comparison.dispatchEvent(new h.w.Event('change',{bubbles:true}));for(let i=0;i<18;i++)await delay();await h.back();const r=h.card.shadowRoot,s=r.querySelector('[data-smart-simple]');assert.match(s.querySelector('[data-smart-comparison]').textContent,/12/);assert.match(s.querySelector('[data-smart-comparison]').textContent,/seven|7/);assert.match(s.querySelector('[data-smart-change]').textContent,/7 kWh/);
  }finally{h.close();}
 });
 
@@ -76,7 +79,7 @@ for (const scenario of ['total','common','incomplete','currency','basis']) test(
  if(scenario==='currency')c.baseline.currency='PLN';
  if(scenario==='basis')c.baseline.price_basis='net';
  return d;},{variant:'compact'});try{
- h.card.shadowRoot.querySelector('[data-smart-open]').click();await h.open();const before=h.hass.calls.length;h.card.shadowRoot.querySelector('[data-smart-back]').click();
+ await h.full();await h.back();const before=h.hass.calls.length;h.card._renderEnergyState();
  const node=h.card.shadowRoot.querySelector('[data-smart-cost-comparison]');assert.ok(node,'cost comparison is explicit, including unavailable');
  if(scenario==='total'){assert.match(node.textContent,/Period cost.*\+11.*EUR/);assert.doesNotMatch(node.textContent,/3%/,'usage percentage must not describe total cost');}
  else if(scenario==='common'){assert.match(node.textContent,/Usage cost.*\+7.*EUR.*common measurements/);assert.doesNotMatch(node.textContent,/11/);}
@@ -86,7 +89,7 @@ for (const scenario of ['total','common','incomplete','currency','basis']) test(
 });
 test('Compact cost follows selected mean-seven comparison',async()=>{
  const h=await setup(m=>{const d=clone(fixture);if(m.comparison==='mean7'){d.context.comparison_kind='mean7';const c=clone(d.comparisons.previous);c.baseline_kind='mean7';c.costs.baseline.fixed_scope='arithmetic_mean_seven_household_periods';c.costs.baseline.period_count=7;c.costs.baseline.aggregation='arithmetic_mean_seven_unrounded_components';c.costs.delta_total_cost='-4.00';d.comparisons={mean7:c};}return d;},{variant:'compact'});try{
- h.card.shadowRoot.querySelector('[data-smart-open]').click();await h.open();let r=h.card.shadowRoot;const select=r.querySelector('[data-analysis-action="comparison"]');select.value='mean7';select.dispatchEvent(new h.w.Event('change',{bubbles:true}));for(let i=0;i<18;i++)await delay();r.querySelector('[data-smart-back]').click();const node=r.querySelector('[data-smart-cost-comparison]');assert.ok(node);assert.match(node.textContent,/(?:seven|7).*−4.*EUR/);
+ const child=await h.full();const select=child.shadowRoot.querySelector('[data-analysis-action="comparison"]');select.value='mean7';select.dispatchEvent(new h.w.Event('change',{bubbles:true}));for(let i=0;i<18;i++)await delay();await h.back();const node=h.card.shadowRoot.querySelector('[data-smart-cost-comparison]');assert.ok(node);assert.match(node.textContent,/(?:seven|7).*−4.*EUR/);
  }finally{h.close();}
 });
 
