@@ -88,6 +88,8 @@ test('tile hides the report scaffold like the button and keeps the narrow kWh-on
   assert.equal(tile.getAttribute('data-smart-size'),'tile');
   const css=[...t.querySelectorAll('style')].map(s=>s.textContent).join('\n');
   assert.match(css,/:host\(\[data-smart-size=tile\]\) ha-card\.card\{display:none!important\}/);
+  // The hidden report scaffold sets its own font on the host; the module surface uses the dashboard font like the button.
+  assert.match(css,/:host\(\[data-smart-size=button\]\),:host\(\[data-smart-size=tile\]\)\{[^}]*font-family:inherit/);
   assert.match(css,/@container \(max-width:140px\)\{[^}]*\.hat-l\[data-variant=tile\] \[data-smart-rest\][^{]*\{display:none\}\}/);
   const value=t.querySelector('.hat-l-value');
   assert.equal(value.textContent,'4,5 kWh · 4,94 zł');assert.equal(value.firstChild.textContent,'4,5 kWh');

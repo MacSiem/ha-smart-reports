@@ -4843,7 +4843,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
   };
   // variant: button. In the scaffold (own-analysis) mode the report card stays
   // hidden under the button and only feeds its numbers.
-  const SMART_BUTTON_CSS = `:host([data-smart-size=button]),:host([data-smart-size=tile]){display:block;block-size:100%;min-inline-size:0}
+  const SMART_BUTTON_CSS = `:host([data-smart-size=button]),:host([data-smart-size=tile]){display:block;block-size:100%;min-inline-size:0;font-family:inherit}
 :host([data-smart-size=button]) ha-card.card,:host([data-smart-size=tile]) ha-card.card{display:none!important}
 [data-smart-button]{block-size:100%}
 @container (max-width:140px){.hat-l[data-variant=button] [data-smart-rest],.hat-l[data-variant=tile] [data-smart-rest]{display:none}}
