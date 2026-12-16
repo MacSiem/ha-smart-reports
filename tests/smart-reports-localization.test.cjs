@@ -80,7 +80,7 @@ test('ordinary hass changes repaint the selected view immediately and keep expor
 const states = [
   ['idle', 'Loading recorder statistics…', 'Wczytywanie statystyk rejestratora…'],
   ['loading', 'Loading recorder statistics…', 'Wczytywanie statystyk rejestratora…'],
-  ['not_configured', 'Configure Energy Dashboard or select explicit statistics.', 'Skonfiguruj panel energii lub wybierz statystyki.'],
+  ['not_configured', 'Energy is not configured. Set it up in Settings → Dashboards → Energy, or choose statistics in the card editor.', 'Energia nie jest skonfigurowana. Skonfiguruj ją w Ustawienia → Panele → Energia albo wybierz statystyki w edytorze karty.'],
   ['unsupported', 'Recorder statistics are unavailable on this Home Assistant instance.', 'Statystyki rejestratora są niedostępne w tej instancji Home Assistant.'],
   ['permission_denied', 'Your account cannot read the selected statistics.', 'Twoje konto nie może odczytać wybranych statystyk.'],
   ['error', 'Couldn’t load energy statistics.', 'Nie udało się wczytać statystyk energii.'],

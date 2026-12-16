@@ -9,6 +9,15 @@ All notable changes to **Smart Reports** are documented here.
 - The card file is smaller: styles of the Tile drawn before 4.4.1, which no longer match anything, are removed. Nothing you see changes.
 - Cards without a size (`variant`) look exactly as in 4.4.1.
 
+**Fixed**
+
+- Button and Tile say **No data** (Polish: **Brak danych**) where they said a raw "Unknown" or showed "— · —".
+- Times on a 12-hour clock show the hour like Home Assistant ("9:00 PM", not "09:00 PM"); 24-hour times stay "09:00".
+- When Energy is not set up in Home Assistant, the report says "Energy is not configured" with the path **Settings → Dashboards → Energy** (Polish: **Ustawienia → Panele → Energia**), also when the Energy integration is not loaded at all (it said "Couldn’t load energy statistics" then). The calendar report says the same instead of "Calendar analysis unavailable"; administrators get a link to set it up.
+- Without HA Tools Email the calendar report and household access say the integration is not installed, what it adds and how to install it (HACS, restart, **Settings → Devices & services → Add integration**), instead of "Install or update" or "Update". The request to update appears only when an older HA Tools Email is installed.
+- Greyed **Save** and **Reload** in household access look unavailable, and **Close** in the report window uses the card's button style instead of the browser's.
+- A name that is cut off on a Button or Tile shows in full when you point at it. (The same change goes to the shared card layout module, ha-tools-shared 1.0.4.)
+
 ## 4.4.1 (2026-12-07)
 
 - A tap on a Tile, or **Open report** on a Compact card, no longer turns the small card into the whole report in place (on a phone that made one card more than 11,000 px tall). The full report now opens in a window over the dashboard, like the Button, titled with the card's `name`, then its `title`. Esc, Back or Close returns focus to the card. The period and the Calendar choice you make in the window carry back to the summary. `tap_target: more-info`, `navigate` and `panel` work as before.

@@ -33,7 +33,7 @@ test('household: Energy not configured explains it without the administrator-onl
   const dom=loadRuntime(),w=dom.window;try{
    const card=w.document.createElement('ha-smart-reports');card._refreshThrottleMs=1e9;card.setConfig({type:'custom:ha-smart-reports'});w.document.body.append(card);card.hass=hassFor(admin,{prefs:null});await settle();
    const root=card.shadowRoot;assert.equal(card._energyViewState.status,'not_configured');
-   assert.match(root.getElementById('content').textContent,/Configure Energy Dashboard/);
+   assert.match(root.getElementById('content').textContent,/Energy is not configured/);
    const link=root.querySelector('a[href="/config/energy"]');
    if(admin)assert.ok(link,'administrators keep the link');else assert.equal(link,null,'household users get no link to the admin-only configuration page');
   }finally{w.close();}

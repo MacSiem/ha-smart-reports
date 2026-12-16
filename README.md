@@ -41,7 +41,7 @@ by entity ID), in the same format as the Energy Optimizer 4.1.0 button:
 **4,5 kWh · 4,94 zł · Taryfa cała doba**. An expensive zone colours it as a
 warning. Household members see the same values; the button makes no WebSocket
 call for them. Without the HA Tools Email sensors the Button shows this card's
-own report for its period, or **Unknown**. A Tile or Compact whose own report
+own report for its period, or **No data**. A Tile or Compact whose own report
 has no complete total shows the same sensors' values for today instead of dashes
 (Compact labels them **Today**). Tile looks like the Button: the same icon
 circle, name and state sizes, state colour and the theme's button shadow.

@@ -6,7 +6,9 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root=path.join(__dirname,'..');
 // ha-tools-shared 9bb8e47 (branch module-1.0.4): card layout 1.0.4 (warn and error tint the card background,
 // compact height independent of role and width; version constant LAYOUT_VERSION, one frontend VERSION).
-const SHARED_SHA='c5ef920d7c00567abd9a1f1fc4d7cf210d700281a125f08badf63adf5e356319';
+// 4.4.2: plus the full name in the title of a cut-off button/tile name (as Energy Optimizer 4.1.2); goes to
+// ha-tools-shared 1.0.4 at the next shared release, until then this local copy is pinned here.
+const SHARED_SHA='eaa3d374bd3d8ba44d6badd03dbf8c706b1e502c20209fd7f6fa7c5a8f5223eb';
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 
 test('shared/ha-tools-card-layout.js is the pinned ha-tools-shared 1.0.4 copy',()=>{

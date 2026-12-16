@@ -101,7 +101,7 @@ test('the button summary matches Energy Optimizer 4.1.0 for the same entities',a
  }finally{w.close();}
 });
 
-test('without the entities the button shows the card own analysis, then Unknown when it has none',async()=>{
+test('without the entities the button shows the card own analysis, then No data when it has none',async()=>{
  const dom=loadRuntime(),w=dom.window;try{
   const {hass}=ownHass();const card=mount(w,{variant:'button',...explicitConfig({currency:'PLN',energy_price:2})},hass);card._now=()=>new Date('2026-08-30T12:00:00Z');
   await settle(card);await delay(20);
@@ -111,7 +111,7 @@ test('without the entities the button shows the card own analysis, then Unknown 
   assert.equal(root.querySelector('.hat-l-secondary').textContent,'7 days');
   assert.equal(root.querySelector('.hat-l').dataset.state,'ok');
   const none=mount(w,{variant:'button',show_energy:false},makeHass());await delay(20);
-  assert.equal(none.shadowRoot.querySelector('.hat-l-value').textContent,'Unknown');
+  assert.equal(none.shadowRoot.querySelector('.hat-l-value').textContent,'No data');
  }finally{w.close();}
 });
 

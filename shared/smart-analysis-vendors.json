@@ -3,7 +3,8 @@
   "donorCommit": "a1d333dc3fef54e8a1fb430202d275699b65b016",
   "files": {
     "shared/ha-tools-format.js": {
-      "sha256": "da6a6ff3a9adf5eeff326f7f941f8b19136ad7125c2f128ebcf4ee9047161261"
+      "sha256": "cda08fc1650fda99272fd44d8c0ddd15ad3e4ea5be5bfb7b8974068e9a354355",
+      "localChanges": "Smart Reports 4.4.2: a 12-hour clock shows the hour without a leading zero (\"9:00 PM\"), as in Energy Optimizer 4.1.2."
     },
     "shared/ha-tools-energy-analysis.js": {
       "sha256": "c39ef323439872024c6d214fd288285d5079f01df19453f8a6a62f4e09f9dd71"
@@ -17,7 +18,8 @@
       "localChanges": "Smart Reports 4.3.2: Calendar known readings, matched comparison, fixed-fee split and gap diagnostics, taken from the Email & Reports copy; the reviewed source now equals the shipped runtime block."
     },
     "shared/ha-tools-feature-access.js": {
-      "sha256": "6d7fee4844668c1ef69a47fae0d449c41a8298ffb0cbe3af51f33bd8f6ffa2a6"
+      "sha256": "88d12c3adb37cdbb24262f53815fd24251d8b229642a1cd1add8237c212e1c56",
+      "localChanges": "Smart Reports 4.4.2: without HA Tools Email the message says it is not installed and how to install it instead of asking to update; disabled buttons look unavailable."
     }
   }
 }

@@ -49,7 +49,7 @@ const fixedPeriod = {
 
 for (const [status, text] of [
   ['loading', 'Loading recorder statistics'],
-  ['not_configured', 'Configure Energy Dashboard'],
+  ['not_configured', 'Energy is not configured'],
   ['unsupported', 'Recorder statistics are unavailable'],
   ['permission_denied', 'cannot read the selected statistics'],
   ['error', 'Couldn’t load energy statistics'],
