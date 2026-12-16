@@ -4867,6 +4867,34 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     return {value:parts.length ? parts.join(' · ') : t('Unknown','Brak danych'), secondary:secondary.join(' · '),
       state:classification === 'expensive' ? 'warn' : parts.length || zoneLabel ? 'ok' : 'idle', kwhText, costText};
   };
+  // 4.4.2: an entity named in the card's YAML (tap_entity, or the entity of a more-info
+  // tap, hold or double tap) that no longer exists (renamed or removed) is named on the card with how to fix it: administrators edit the card, household
+  // members ask an administrator. Only the card's own YAML is read; nothing is reported
+  // before Home Assistant has sent its states.
+  const SMART_ENTITY_REF = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+  const smartEntityRefsV442 = config => {
+    const out = [], c = config || {};
+    const add = (key, id) => { id = typeof id === 'string' ? id.trim() : ''; if (SMART_ENTITY_REF.test(id) && !out.some(ref => ref.id === id)) out.push({key, id}); };
+    add('tap_entity', c.tap_entity);
+    for (const key of ['tap_target','hold_action','double_tap_action']) if (c[key] && typeof c[key] === 'object' && !Array.isArray(c[key])) add(`${key}.entity`, c[key].entity);
+    // Report statistics (energy_*_statistics, energy_entity) are Recorder statistic ids, not
+    // entities: they may outlive their entity, and the report already says when one has no data.
+    return out;
+  };
+  const smartMissingEntitiesV442 = (config, hass) => {
+    const states = hass?.states;
+    if (!states || typeof states !== 'object') return [];
+    let loaded = false; for (const _ in states) { loaded = true; break; }
+    return loaded ? smartEntityRefsV442(config).filter(ref => !Object.prototype.hasOwnProperty.call(states, ref.id)) : [];
+  };
+  const smartMissingTextV442 = (missing, hass) => {
+    const pl = String(languageOf(hass)).startsWith('pl'), t = (en, polish) => pl ? polish : en;
+    const short = missing.length > 1 ? t('Entities not found','Nie znaleziono encji') : t('Entity not found','Nie znaleziono encji');
+    const help = hass?.user?.is_admin === true
+      ? t('Edit this card and choose an existing entity in the visual editor, or correct the entity id in YAML.','Edytuj tę kartę i wybierz istniejącą encję w edytorze wizualnym albo popraw identyfikator encji w YAML.')
+      : t('Ask an administrator to update this card.','Poproś administratora o aktualizację tej karty.');
+    return {short, long:`${short}: ${missing.map(ref => `${ref.id} (${ref.key})`).join(', ')}. ${t('It may have been renamed or removed.','Mogła zostać przemianowana lub usunięta.')} ${help}`};
+  };
   // variant: button. In the scaffold (own-analysis) mode the report card stays
   // hidden under the button and only feeds its numbers.
   const SMART_BUTTON_CSS = `:host([data-smart-size=button]),:host([data-smart-size=tile]){display:block;block-size:100%;min-inline-size:0;font-family:inherit}
@@ -4995,6 +5023,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         const index = smartEnergyEntitiesV44(hass);
         if (!index?.any || this._entityStateKeyV44(index) !== this._tileEntityKeyV44) this._renderEnergyState();
       }
+      this._syncMissingEntityV442();
     }
 
     _backgroundRefreshDue() {
@@ -5103,6 +5132,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         this._scheduleRefresh(true);
       }
       this._syncButtonModeV44();
+      this._syncMissingEntityV442();
     }
 
     getCardSize() { return CARD_LAYOUT.cardSize(this._layoutV44 || {variant:null}, SMART_LAYOUT_SPEC, {expanded:this._simpleExpanded === true}); }
@@ -5158,6 +5188,31 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (this.hasAttribute('data-smart-size')) this.removeAttribute('data-smart-size');
     }
 
+    // 4.4.2: keeps the missing-entity notice current on every surface: a line above
+    // the full report, a line in the compact card, the warning line of button and tile.
+    _syncMissingEntityV442() {
+      const root = this.shadowRoot;
+      if (!root) return;
+      const missing = smartMissingEntitiesV442(this._rawConfigV44, this._hass);
+      const key = JSON.stringify([missing, this._hass?.user?.is_admin === true, languageOf(this._hass)]);
+      if (['button','tile'].includes(this._config?.variant) && root.querySelector('[data-smart-button]') && key !== this._missingKeyV442) this._renderButtonV44();
+      const text = missing.length ? smartMissingTextV442(missing, this._hass).long : '';
+      const host = !this._scaffoldRendered ? null : this._simpleReport() ? (this._config.variant === 'compact' ? root.querySelector('[data-smart-simple=compact]') : null) : root.querySelector('.card');
+      for (const note of root.querySelectorAll('[data-smart-missing-entity]')) if (!text || note.parentNode !== host) note.remove();
+      if (!text || !host) return;
+      let note = [...host.children].find(node => node.hasAttribute('data-smart-missing-entity'));
+      if (!note) {
+        note = document.createElement('p'); note.dataset.smartMissingEntity = ''; note.setAttribute('role','status');
+        // Inline, so cards without a missing entity keep exactly their earlier style sheet.
+        const small = host.matches('[data-smart-simple]');
+        note.style.cssText = (small ? 'margin:0;padding:4px 8px;font-size:12px;line-height:16px' : 'margin:12px 16px 0;padding:8px 12px;border-radius:8px;background:var(--secondary-background-color,#f3f4f6);font-size:14px;line-height:20px')
+          + ';border-inline-start:4px solid var(--warning-color,#b45309);color:var(--primary-text-color,#111827);overflow-wrap:break-word';
+        const heading = small ? [...host.children].find(node => node.localName === 'h2') : null;
+        if (heading) heading.after(note); else host.prepend(note);
+      }
+      if (note.textContent !== text) note.textContent = text;
+    }
+
     _smartSummaryV44() {
       const hass = this._hass, pl = String(languageOf(hass)).startsWith('pl');
       const base = {icon:'mdi:chart-box-outline', name:this._config.title, actions:[]};
@@ -5182,10 +5237,16 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       let summary = null;
       try { summary = this._smartSummaryV44(); } catch (_) { summary = null; }
       const layout = this._layoutV44 || {variant:size};
+      // 4.4.2: a missing entity turns the line into a warning; the value stays and the full text is spoken and in the tooltip.
+      const missing = smartMissingEntitiesV442(this._rawConfigV44, this._hass);
+      this._missingKeyV442 = JSON.stringify([missing, this._hass?.user?.is_admin === true, languageOf(this._hass)]);
+      const notice = missing.length ? smartMissingTextV442(missing, this._hass) : null;
+      if (notice) summary = {...(summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—'}), secondary:notice.short, state:'warn'};
       let html = CARD_LAYOUT.renderSummary(layout, summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—', state:'idle'}, smartEscapeV44);
       // The tile's period and source stay in the tooltip and the spoken description.
-      if (tile) { const tip = typeof this._ownSummaryV44?.tooltip === 'string' ? this._ownSummaryV44.tooltip : '';
+      if (tile) { const tip = notice ? notice.long : typeof this._ownSummaryV44?.tooltip === 'string' ? this._ownSummaryV44.tooltip : '';
         html = html.replace('data-hat-open ', `data-hat-open data-smart-open ${tip ? `title="${smartEscapeV44(tip)}" aria-description="${smartEscapeV44(tip)}" ` : ''}`); }
+      else if (notice) html = html.replace('data-hat-open ', `data-hat-open title="${smartEscapeV44(notice.long)}" aria-description="${smartEscapeV44(notice.long)}" `);
       // Like the tile, a button 140 px wide or less keeps only "5,5 kWh", never a cut "kWh · …"
       // (below 240 px the module already drops the secondary line); the spoken label stays whole.
       const value = typeof summary?.value === 'string' ? summary.value : '', cut = value.indexOf(' · ');
@@ -6746,7 +6807,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       root.querySelector('.header').hidden=simple;
       root.getElementById('energyToolbar').hidden=simple||this._activeTab!=='energy'||this._analysisMode==='calendar';
       root.querySelector('[data-smart-access-settings]').hidden=simple||!this._canManageAccess();
-      this._syncSupport();
+      this._syncSupport();this._syncMissingEntityV442();
     }
 
     _syncHelpV53() {
