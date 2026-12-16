@@ -51,6 +51,15 @@ spoken label.
 Tap opens the full report in a window over the dashboard, titled with the
 card's `name` or `title`; Esc, Back or Close returns focus to the button. A tap
 on the Tile and **Open report** on Compact open the same window; both stay small.
+A warning (an expensive tariff zone, a missing entity) also tints the Button
+and Tile background with the theme's warning colour, the same way in every HA
+Tools card; `accent: theme` keeps the background plain.
+
+If `tap_entity` or the entity of a `more-info` tap, hold or double tap no longer
+exists (renamed or removed), the card names it: above the full report, as a line
+in Compact, and as the warning line of Button and Tile (the full text is in the
+tooltip). Administrators are told to edit the card in the visual editor or fix
+the entity ID in YAML; household members are told to ask an administrator.
 
 ```yaml
 # Half-width button next to the Energy Optimizer button
@@ -526,8 +535,7 @@ tariffs remain unconfirmed and the card does not guess historical prices.
 
 The Email & Reports bundle also defines `ha-smart-reports`. If both resources
 are registered, the first loaded definition wins for the browser session.
-Email & Reports 4.10.1 bundles Smart Reports 4.4.0 from this repository (the
-4.4.1 window for Tile and Compact arrives there with its next update); 4.9.6 and
+Email & Reports 4.10.3 bundles Smart Reports 4.4.2 from this repository; 4.9.6 and
 earlier bundled an older copy labelled 4.3.0 that differs from this file, so
 with those versions the card you see depends on resource load order.
 Keep only one Smart-providing resource, then reload the browser. When another
