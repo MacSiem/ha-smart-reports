@@ -15,7 +15,8 @@ const {loadRuntime,makeHass,explicitConfig,metadata,calendarSeries,delay}=requir
 const {assertOnlyUnusedCssRemoved,selectorMatches}=require('./helpers/css-diff.cjs');
 const removed=require('./fixtures/v442-removed-css.json');
 const SOURCE=fs.readFileSync(path.join(__dirname,'..','ha-smart-reports.js'),'utf8');
-const SIZE_BUDGET=680500;
+// 4.4.2 kit fixes (first-run and Energy-not-configured messages in English and Polish) add about 3 kB.
+const SIZE_BUDGET=684000;
 
 test('size: the card is within its budget; the vendored byte-copy blocks explain why 450 000 B needs minification',()=>{
  const bytes=Buffer.byteLength(SOURCE);
