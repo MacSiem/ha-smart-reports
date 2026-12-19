@@ -56,14 +56,14 @@ test('tile and button: the line warns, the value stays, the full text is the too
  for(const variant of ['tile','button']){
   const f=await mount({variant,tap_target:'more-info',tap_entity:'sensor.old_meter'});try{
    const surface=f.root.querySelector('.hat-l');assert.equal(surface.dataset.state,'warn',variant);
-   assert.equal(f.root.querySelector('.hat-l-secondary').textContent,'Entity not found');
+   assert.equal(f.root.querySelector('.hat-l-secondary').textContent,'Missing entity');
    assert.ok(f.root.querySelector('.hat-l-value').textContent.length>0,'the value stays');
    const main=f.root.querySelector('[data-hat-open]');
    assert.equal(main.getAttribute('title'),EN_ADMIN);assert.equal(main.getAttribute('aria-description'),EN_ADMIN);
    // The entity is back: the surface redraws without the warning.
    f.card.hass={...f.hass,states:{...f.hass.states,'sensor.old_meter':{entity_id:'sensor.old_meter',state:'1',attributes:{}}}};await settle();
    assert.notEqual(f.root.querySelector('.hat-l').dataset.state,'warn',variant);
-   assert.equal(f.root.querySelector('.hat-l-secondary')?.textContent===('Entity not found'),false);
+   assert.equal(f.root.querySelector('.hat-l-secondary')?.textContent===('Missing entity'),false);
   }finally{f.w.close();}
  }
 });

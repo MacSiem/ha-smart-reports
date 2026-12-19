@@ -119,6 +119,7 @@ test('button and tile below 240 px show the missing-entity warning in place of t
   const f=await mountVariant({variant,tap_target:'more-info',tap_entity:'sensor.gone'},{language:'pl',states:{'sensor.present':{entity_id:'sensor.present',state:'1',attributes:{}}}});
   try{
    assert.ok(f.root.querySelector('[data-smart-button]').hasAttribute('data-smart-missing'),variant);
+   assert.equal(f.root.querySelector('.hat-l-secondary').textContent,'Brak encji','a short line that fits a half-width card');
    const css=[...f.root.querySelectorAll('style')].map(s=>s.textContent).join('\n');
    assert.match(css,/@container \(max-width:239px\)\{\[data-smart-missing\] \.hat-l \.hat-l-line \.hat-l-value\{display:none\}\[data-smart-missing\] \.hat-l\[data-variant\] \.hat-l-line \.hat-l-secondary\{display:inline\}/);
   }finally{f.w.close();}

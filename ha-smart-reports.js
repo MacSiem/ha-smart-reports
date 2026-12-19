@@ -4904,7 +4904,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const help = hass?.user?.is_admin === true
       ? t('Edit this card and choose an existing entity in the visual editor, or correct the entity id in YAML.','Edytuj tę kartę i wybierz istniejącą encję w edytorze wizualnym albo popraw identyfikator encji w YAML.')
       : t('Ask an administrator to update this card.','Poproś administratora o aktualizację tej karty.');
-    return {short, long:`${short}: ${missing.map(ref => `${ref.id} (${ref.key})`).join(', ')}. ${t('It may have been renamed or removed.','Mogła zostać przemianowana lub usunięta.')} ${help}`};
+    // 4.4.2: the line on a Button or Tile is shorter, so it fits a half-width card on a phone; the full text is the tooltip.
+    const line = missing.length > 1 ? t('Missing entities','Brak encji') : t('Missing entity','Brak encji');
+    return {short, line, long:`${short}: ${missing.map(ref => `${ref.id} (${ref.key})`).join(', ')}. ${t('It may have been renamed or removed.','Mogła zostać przemianowana lub usunięta.')} ${help}`};
   };
   // variant: button. In the scaffold (own-analysis) mode the report card stays
   // hidden under the button and only feeds its numbers.
@@ -5275,7 +5277,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const missing = smartMissingEntitiesV442(this._rawConfigV44, this._hass);
       this._missingKeyV442 = JSON.stringify([missing, this._hass?.user?.is_admin === true, languageOf(this._hass)]);
       const notice = missing.length ? smartMissingTextV442(missing, this._hass) : null;
-      if (notice) summary = {...(summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—'}), secondary:notice.short, state:'warn'};
+      if (notice) summary = {...(summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—'}), secondary:notice.line, state:'warn'};
       // 4.4.2: below 240 px the module hides the second part of the line; a missing entity then shows its warning there
       // instead of the value (half-width Sections cards), so the amber tint is never left unexplained.
       mount.toggleAttribute('data-smart-missing', !!notice);
