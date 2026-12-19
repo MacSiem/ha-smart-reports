@@ -24,6 +24,7 @@ All notable changes to **Smart Reports** are documented here.
 - System shows domain names ("Sensor", Polish "Czujnik") instead of ids such as "binary_sensor", using Home Assistant's own name when it has one.
 - English status words instead of raw keys ("146 / 146 h · complete", "no data" instead of "ready", "no_data"). The comparison checkbox reads **Compare with the previous period** (Polish: **Porównaj z poprzednim okresem**).
 - On a Button or Tile narrower than 240 px (for example half a Sections row on a phone) the missing-entity warning (**Missing entity**, Polish **Brak encji**; the full text stays in the tooltip) replaces the value on the card instead of being hidden, so the amber colour is always explained. A Button 180 px wide or less shows only "0.9 kWh" instead of a cut "0.9 kWh · 0.47 …"; the whole line is in the tooltip.
+- Without Energy configured, a household member is asked to turn to an administrator instead of being sent to Settings or the card editor, which they cannot open; the Polish menu paths read "w Ustawieniach".
 - The support link lines up with the report instead of touching the card's edge.
 - Calendar report: the tariff-zone list shows "0.942 kWh" instead of a raw "0.94200000000000724 kWh", and current prices name the entity instead of its id.
 
