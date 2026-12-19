@@ -49,7 +49,7 @@ const fixedPeriod = {
 
 for (const [status, text] of [
   ['loading', 'Loading recorder statistics'],
-  ['not_configured', 'Configure Energy Dashboard'],
+  ['not_configured', 'Energy is not configured'],
   ['unsupported', 'Recorder statistics are unavailable'],
   ['permission_denied', 'cannot read the selected statistics'],
   ['error', 'Couldn’t load energy statistics'],
@@ -344,7 +344,7 @@ test('Automations preserves active, disabled, triggered-today and recent-activit
   assert.match(text, /Disabled\s*1/i);
   assert.match(text, /Triggered today\s*1/i);
   assert.match(text, /Recent automation/);
-  assert.match(text, /1h/);
+  assert.match(text, /1 h ago · enabled/);
   assert.equal(card.shadowRoot.querySelector('[onclick]'), null);
   card.remove(); dom.window.close();
 });
@@ -423,10 +423,10 @@ test('Automations renders absent last-trigger timestamps as Never and preserves 
   const { card, dom } = await mountCard({ hass, config: { show_energy: false } });
   const rows = [...card.shadowRoot.querySelectorAll('.row')].map((row) => row.textContent);
   for (let index = 0; index < 4; index++) {
-    assert.ok(rows.includes(`Absent timestamp QA ${index}Never · off`), `absent timestamp ${index} must not become a 1970 trigger`);
+    assert.ok(rows.includes(`Absent timestamp QA ${index}Never · disabled`), `absent timestamp ${index} must not become a 1970 trigger`);
   }
   const actualEpochDays = Math.floor(FIXED_NOW.getTime() / 86400000);
-  assert.ok(rows.includes(`Absent timestamp QA 4${actualEpochDays}d · off`), 'a genuine numeric epoch timestamp must retain its real age');
+  assert.ok(rows.includes(`Absent timestamp QA 4${actualEpochDays} days ago · disabled`), 'a genuine numeric epoch timestamp must retain its real age');
   assert.equal(hass.calls.length, 0);
   card.remove(); dom.window.close();
 });

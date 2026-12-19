@@ -1,0 +1,105 @@
+{
+ "note": "Smart Reports 4.4.2 (V8): report scaffold CSS of the Tile drawn before 4.4.1. Since 4.4.1 the Tile and the Button are drawn by the shared card layout: no [data-smart-simple=tile] section, no data-smart-state attribute and no ha-icon inside the Compact section is ever rendered.",
+ "rules": [
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile] ha-icon"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-state=ok]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-state=warn]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-state=warn]:not([data-smart-accent])"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile] h2"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile] [data-smart-import]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile] button"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile] button:focus-visible"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-hide~=icon]>ha-icon"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-hide~=state] [data-smart-import]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-hide~=icon]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-hide~=icon]>h2"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-hide~=icon]>[data-smart-import]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-simple=tile][data-smart-hide~=name] [data-smart-import]"
+  },
+  {
+   "at": "",
+   "selector": "[data-smart-accent=theme]>ha-icon"
+  },
+  {
+   "at": "@container smart-report (max-width:140px)",
+   "selector": "[data-smart-simple=tile]"
+  },
+  {
+   "at": "@container smart-report (max-width:140px)",
+   "selector": "[data-smart-simple=tile] h2"
+  },
+  {
+   "at": "@container smart-report (max-width:140px)",
+   "selector": "[data-smart-simple=tile] [data-smart-rest]"
+  },
+  {
+   "at": "@container smart-report (max-width:140px)",
+   "selector": "[data-smart-simple=tile] [data-smart-import]"
+  },
+  {
+   "at": "@container smart-report (max-width:90px)",
+   "selector": "[data-smart-simple=tile]"
+  },
+  {
+   "at": "@container smart-report (max-width:90px)",
+   "selector": "[data-smart-simple=tile] ha-icon"
+  },
+  {
+   "at": "@container smart-report (max-width:90px)",
+   "selector": "[data-smart-simple=tile]>h2"
+  },
+  {
+   "at": "@container smart-report (max-width:90px)",
+   "selector": "[data-smart-simple=tile]>[data-smart-import]"
+  },
+  {
+   "at": "",
+   "selector": ".card.smart-simple-card [data-smart-simple=tile]"
+  }
+ ]
+}

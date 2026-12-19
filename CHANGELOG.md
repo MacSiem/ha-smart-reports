@@ -2,6 +2,32 @@
 
 All notable changes to **Smart Reports** are documented here.
 
+## 4.4.2 (2026-12-19)
+
+- A configured entity that no longer exists (`tap_entity`, or the entity of a `more-info` tap, hold or double tap, renamed or removed) is now named on the card in English or Polish with what to do: above the full report, as a line in Compact, and as the warning line of Button and Tile with the full text in the tooltip and the spoken description. Administrators are told to edit the card in the visual editor or correct the entity ID in YAML; household members to ask an administrator. It disappears as soon as the entity exists again.
+- Shared HA Tools card layout 1.0.4. One rule for every HA Tools card: a warning or error tints the Button and Tile background with the theme's warning or error colour (16 % over the card background, also with `appearance: flat`; `accent: theme` keeps it plain; themes can override it with `--ha-tools-warn-tint` / `--ha-tools-error-tint`). The Button's own, stronger 22 % tint is gone, so the colour is never applied twice. Text on the tint stays readable in light and dark themes.
+- The card file is smaller: styles of the Tile drawn before 4.4.1, which no longer match anything, are removed. Nothing you see changes.
+- Cards without a size (`variant`) look exactly as in 4.4.1.
+
+**Fixed**
+
+- Button and Tile say **No data** (Polish: **Brak danych**) where they said a raw "Unknown" or showed "— · —".
+- Times on a 12-hour clock show the hour like Home Assistant ("9:00 PM", not "09:00 PM"); 24-hour times stay "09:00".
+- When Energy is not set up in Home Assistant, the report says "Energy is not configured" with the path **Settings → Dashboards → Energy** (Polish: **Ustawienia → Panele → Energia**), also when the Energy integration is not loaded at all (it said "Couldn’t load energy statistics" then). The calendar report says the same instead of "Calendar analysis unavailable"; administrators get a link to set it up.
+- Without HA Tools Email the calendar report and household access say the integration is not installed, what it adds and how to install it (HACS, restart, **Settings → Devices & services → Add integration**), instead of "Install or update" or "Update". The request to update appears only when an older HA Tools Email is installed.
+- Greyed **Save** and **Reload** in household access look unavailable, and **Close** in the report window uses the card's button style instead of the browser's.
+- A name that is cut off on a Button or Tile shows in full when you point at it. (The same change goes to the shared card layout module, ha-tools-shared 1.0.4.)
+- Automations show when each one last ran in words: "3 min ago", "5 h ago", "2 days ago", "just now" (Polish: "3 min temu", "5 godz. temu", "2 dni temu", "przed chwilą") instead of "3m", "5h" or "2 dn.", and its state as "enabled" or "disabled" instead of "on" or "off".
+- A missing cost is left out instead of shown as a dash: the Tile says "86.64 kWh" instead of "86.64 kWh · —", Compact says **Cost unavailable** instead of "Actual cost: —", and a cost source without data no longer reads "— PLN".
+- Equal periods compare as 0 instead of ">−0.000001 kWh". Compact lists only devices whose energy changed, under **Largest changes**; a device that did not change no longer reads like "Washing machine 0 kWh".
+- Polish plurals: "24 / 24 godziny źródeł", "2/2 źródła z pełną historią". Percentages use the language's decimal separator ("87,8%" in Polish).
+- System shows domain names ("Sensor", Polish "Czujnik") instead of ids such as "binary_sensor", using Home Assistant's own name when it has one.
+- English status words instead of raw keys ("146 / 146 h · complete", "no data" instead of "ready", "no_data"). The comparison checkbox reads **Compare with the previous period** (Polish: **Porównaj z poprzednim okresem**).
+- On a Button or Tile narrower than 240 px (for example half a Sections row on a phone) the missing-entity warning (**Missing entity**, Polish **Brak encji**; the full text stays in the tooltip) replaces the value on the card instead of being hidden, so the amber colour is always explained. A Button 180 px wide or less shows only "0.9 kWh" instead of a cut "0.9 kWh · 0.47 …"; the whole line is in the tooltip.
+- Without Energy configured, a household member is asked to turn to an administrator instead of being sent to Settings or the card editor, which they cannot open; the Polish menu paths read "w Ustawieniach".
+- The support link lines up with the report instead of touching the card's edge.
+- Calendar report: the tariff-zone list shows "0.942 kWh" instead of a raw "0.94200000000000724 kWh", and current prices name the entity instead of its id.
+
 ## 4.4.1 (2026-12-07)
 
 - A tap on a Tile, or **Open report** on a Compact card, no longer turns the small card into the whole report in place (on a phone that made one card more than 11,000 px tall). The full report now opens in a window over the dashboard, like the Button, titled with the card's `name`, then its `title`. Esc, Back or Close returns focus to the card. The period and the Calendar choice you make in the window carry back to the summary. `tap_target: more-info`, `navigate` and `panel` work as before.

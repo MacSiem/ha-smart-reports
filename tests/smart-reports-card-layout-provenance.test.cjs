@@ -4,12 +4,14 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root=path.join(__dirname,'..');
-// ha-tools-shared d057bff: card layout 1.0.3 (1.0.2 behaviour; its version constant is LAYOUT_VERSION so the
-// asset keeps one frontend VERSION).
-const SHARED_SHA='23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5';
+// ha-tools-shared 9bb8e47 (branch module-1.0.4): card layout 1.0.4 (warn and error tint the card background,
+// compact height independent of role and width; version constant LAYOUT_VERSION, one frontend VERSION).
+// 4.4.2: plus the full name in the title of a cut-off button/tile name (as Energy Optimizer 4.1.2); goes to
+// ha-tools-shared 1.0.4 at the next shared release, until then this local copy is pinned here.
+const SHARED_SHA='eaa3d374bd3d8ba44d6badd03dbf8c706b1e502c20209fd7f6fa7c5a8f5223eb';
 const sha=value=>crypto.createHash('sha256').update(value).digest('hex');
 
-test('shared/ha-tools-card-layout.js is the pinned ha-tools-shared 1.0.3 copy',()=>{
+test('shared/ha-tools-card-layout.js is the pinned ha-tools-shared 1.0.4 copy',()=>{
  const raw=fs.readFileSync(path.join(root,'shared/ha-tools-card-layout.js'));
  assert.equal(sha(raw),SHARED_SHA);
 });
@@ -20,7 +22,7 @@ test('the card holds exactly one layout block, identical to the shared source, i
  const card=fs.readFileSync(path.join(root,'ha-smart-reports.js'),'utf8');
  const blocks=[...card.matchAll(/^\/\/ Provenance: ha-tools-shared shared\/ha-tools-card-layout\.js (\S+) SHA256 ([0-9a-f]{64})\n\/\/ HA_CARD_LAYOUT_START\n([\s\S]*?)\n\/\/ HA_CARD_LAYOUT_END$/gm)];
  assert.equal(blocks.length,1);
- assert.equal(blocks[0][1],'1.0.3');
+ assert.equal(blocks[0][1],'1.0.4');
  assert.equal(blocks[0][2],SHARED_SHA);
  assert.equal(blocks[0][3],inline);
  assert.equal(card.split('function createCardLayoutV1(').length,2);
@@ -29,12 +31,21 @@ test('the card holds exactly one layout block, identical to the shared source, i
  assert.ok(at>card.indexOf('(function registerHASmartReports() {')&&at<card.lastIndexOf('})();'));
 });
 
-test('the vendored module is 1.0.3 with dialog behaviour revision 2',()=>{
+test('the vendored module is 1.0.4 with dialog behaviour revision 2',()=>{
  const card=fs.readFileSync(path.join(root,'ha-smart-reports.js'),'utf8');
  const block=card.split('// HA_CARD_LAYOUT_START\n')[1].split('\n// HA_CARD_LAYOUT_END')[0];
- assert.match(block,/^  const LAYOUT_VERSION = '1\.0\.3';$/m);
+ assert.match(block,/^  const LAYOUT_VERSION = '1\.0\.4';$/m);
  assert.match(block,/^    VERSION:LAYOUT_VERSION, /m,'the VERSION export stays');
  // After a 1.0.0 or 1.0.1 bundle defined the dialog first, 1.0.2 registers ha-tools-full-card-dialog-v1-r2.
  assert.match(block,/^  const DIALOG_REVISION = 2;$/m);
  for(const name of ['showTitle','displayNameFor','returnTarget','tabTrapTarget'])assert.match(block,new RegExp('\\b'+name+'\\b'));
+});
+
+test('the state background tint comes from the module only (no second SR tint on top)',()=>{
+ const card=fs.readFileSync(path.join(root,'ha-smart-reports.js'),'utf8');
+ const block=card.split('// HA_CARD_LAYOUT_START\n')[1].split('\n// HA_CARD_LAYOUT_END')[0];
+ const outside=card.replace(block,'');
+ assert.match(block,/\.hat-l\[data-state=warn\],\.hat-l\[data-state=error\]\{background:linear-gradient\(var\(--hat-l-tint\),var\(--hat-l-tint\)\),var\(--hat-l-bg\)\}/);
+ assert.doesNotMatch(outside,/\.hat-l\[data-state=(warn|error)\][^{]*\{[^}]*background/,'SR adds no state background to the module surface');
+ assert.doesNotMatch(outside,/--hat-l-state\) 22%/);
 });

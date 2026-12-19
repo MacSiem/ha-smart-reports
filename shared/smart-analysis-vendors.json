@@ -3,7 +3,8 @@
   "donorCommit": "a1d333dc3fef54e8a1fb430202d275699b65b016",
   "files": {
     "shared/ha-tools-format.js": {
-      "sha256": "da6a6ff3a9adf5eeff326f7f941f8b19136ad7125c2f128ebcf4ee9047161261"
+      "sha256": "cda08fc1650fda99272fd44d8c0ddd15ad3e4ea5be5bfb7b8974068e9a354355",
+      "localChanges": "Smart Reports 4.4.2: a 12-hour clock shows the hour without a leading zero (\"9:00 PM\"), as in Energy Optimizer 4.1.2."
     },
     "shared/ha-tools-energy-analysis.js": {
       "sha256": "c39ef323439872024c6d214fd288285d5079f01df19453f8a6a62f4e09f9dd71"
@@ -12,12 +13,13 @@
       "sha256": "02dbb4f88b908a91ec5fd3775edbf1033c6ed7230c062120eee2c87d097d91e5"
     },
     "shared/ha-tools-energy-analysis-view.js": {
-      "sha256": "31f5f45db4835345c664f9048b5990298b2bb834ff4f5ba8f82f8338c2d163d9",
+      "sha256": "51e03af0e5f650120008c3ccf648244f7180657618b124c5ee126500a00d6963",
       "donorSha256": "deb57a4a03edb4862e5431f4f224494fc205cb632b604b4a9569fb87df524704",
-      "localChanges": "Smart Reports 4.3.2: Calendar known readings, matched comparison, fixed-fee split and gap diagnostics, taken from the Email & Reports copy; the reviewed source now equals the shipped runtime block."
+      "localChanges": "Smart Reports 4.3.2: Calendar known readings, matched comparison, fixed-fee split and gap diagnostics, taken from the Email & Reports copy; the reviewed source now equals the shipped runtime block. Smart Reports 4.4.2: the tariff-zone list shows kWh to three places instead of a raw floating-point value, and current prices name the entity instead of its id."
     },
     "shared/ha-tools-feature-access.js": {
-      "sha256": "6d7fee4844668c1ef69a47fae0d449c41a8298ffb0cbe3af51f33bd8f6ffa2a6"
+      "sha256": "617a6744c6c505f6fc7cb4f962a16f42ef6bf76a3a394513bb692dc34b204864",
+      "localChanges": "Smart Reports 4.4.2: without HA Tools Email the message says it is not installed and how to install it instead of asking to update; disabled buttons look unavailable. The Polish instruction reads \"w Ustawieniach\" (grammatical case)."
     }
   }
 }

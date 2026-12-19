@@ -1,13 +1,13 @@
 /**
  * Home Assistant Smart Reports Card
  * Recorder-backed energy reports, automation statistics, and system overview.
- * Version: 4.4.1
+ * Version: 4.4.2
  */
 
 (function registerHASmartReports() {
   'use strict';
 
-  const SMART_REPORTS_VERSION = '4.4.1';
+  const SMART_REPORTS_VERSION = '4.4.2';
   const existingSmartReports = customElements.get('ha-smart-reports');
   if (existingSmartReports) {
     // The first definition wins for the browser session. Say so once when another
@@ -992,7 +992,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
 
   // END mirror shared/ha-tools-tariff-host.js
 
-  const VERSION = '4.4.1';
+  const VERSION = '4.4.2';
   const VALID_PERIODS = new Set(['1d', '7d', '30d']);
   // Recorder long-term statistics are hourly and compiled shortly after each full hour.
   // Background (hass-driven) refreshes reread them once per hour bucket plus one
@@ -1053,7 +1053,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
     "invalid_root_sources": "Niepoprawne źródła główne",
     "invalid_measurement": "Niepoprawny pomiar",
     "ambiguous_rules": "Niejednoznaczne reguły",
-    "Compare previous local-calendar period": "Porównaj poprzedni okres kalendarza lokalnego",
+    "Compare previous local-calendar period": "Porównaj z poprzednim okresem",
     "Previous period comparison": "Porównanie z poprzednim okresem",
     "Comparison details": "Szczegóły porównania",
     "Current period": "Bieżący okres",
@@ -1157,7 +1157,8 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
     "Turn on Energy, Automations, or System in the card configuration.": "Włącz Energię, Automatyzacje lub System w konfiguracji karty.",
     "Loading recorder statistics…": "Wczytywanie statystyk rejestratora…",
     "This report uses recorded changes for the selected local-calendar period.": "Raport wykorzystuje zarejestrowane zmiany z wybranego okresu według lokalnego kalendarza.",
-    "Configure Energy Dashboard or select explicit statistics.": "Skonfiguruj panel energii lub wybierz statystyki.",
+    "Energy is not configured. Set it up in Settings → Dashboards → Energy, or choose statistics in the card editor.": "Energia nie jest skonfigurowana. Skonfiguruj ją w Ustawieniach → Panele → Energia albo wybierz statystyki w edytorze karty.",
+    "Energy is not configured. Ask an administrator to set it up.": "Energia nie jest skonfigurowana. Poproś administratora o jej skonfigurowanie.",
     "Smart Reports does not discover sensors by substring and does not use live entity states.": "Smart Reports nie wyszukuje czujników po fragmencie nazwy i nie korzysta z bieżących stanów encji.",
     "Open Energy configuration": "Otwórz konfigurację energii",
     "Recorder statistics are unavailable on this Home Assistant instance.": "Statystyki rejestratora są niedostępne w tej instancji Home Assistant.",
@@ -1263,7 +1264,12 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
       nonexistent_local_cutoff: 'Local cutoff time does not exist', historical_flat_rate_unavailable: 'Confirmed historical flat rate unavailable',
       previous_zero: 'Previous value is zero; percentage unavailable', previous_nonpositive: 'Previous value is negative; percentage unavailable',
       nonfinite_delta: 'Change exceeds numeric range', unit_mismatch: 'Incompatible units',
-      incomplete_coverage: 'Incomplete coverage', partial_cost: 'Incomplete cost history', partial_energy: 'Incomplete energy history', missing_rate: 'Missing rate', currency_mismatch: 'Incompatible currency' })[text] || (text === 'day_suffix' ? 'd' : text);
+      incomplete_coverage: 'Incomplete coverage', partial_cost: 'Incomplete cost history', partial_energy: 'Incomplete energy history', missing_rate: 'Missing rate', currency_mismatch: 'Incompatible currency',
+      // 4.4.2: status keys read as words in English too ("146 / 146 h · complete", not "· ready").
+      ready: 'complete', no_data: 'no data', unsupported_unit: 'unsupported unit', missing_statistics: 'missing statistics', incomplete_period: 'incomplete period',
+      missing_metadata: 'missing metadata', incompatible_energy_metadata: 'incompatible energy metadata', incompatible_currency_metadata: 'incompatible currency metadata',
+      invalid_bucket: 'invalid interval', outside_requested_window: 'outside the selected range', missing_change: 'missing change data', invalid_relationship: 'invalid device relationship',
+      nested_parent_missing: 'parent device source missing', missing_currency: 'missing currency', energy_data_unavailable: 'energy data unavailable' })[text] || (text === 'day_suffix' ? 'd' : text);
   }
 
   function uniqueById(items) {
@@ -1746,13 +1752,15 @@ function createFormatUi(language = 'en', timeZone = 'UTC', preferences = {}) {
   const hourCycle = preferences.hourCycle || 'h23';
   const dateLanguage = preferences.dateLanguage || language;
   const clockLanguage = preferences.clockLanguage || language;
+  // A 12-hour clock shows the hour like Home Assistant ("9:00 PM"); a 24-hour clock keeps two digits ("09:00").
+  const hour = hourCycle === 'h11' || hourCycle === 'h12' ? 'numeric' : '2-digit';
   const stamp = value => typeof value === 'number' ? (Number.isFinite(value) ? value : NaN) : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? Date.parse(value) : NaN;
   const localized = (value, options, locale = language) => {
     const time = stamp(value);
     if (!Number.isFinite(time)) return null;
     try { return new Intl.DateTimeFormat(locale, {timeZone, ...options}).format(time); } catch (_) { return null; }
   };
-  const clock = (value, withOffset = false) => localized(value, {hour:'2-digit', minute:'2-digit', hourCycle, ...(withOffset ? {timeZoneName:'shortOffset'} : {})}, clockLanguage);
+  const clock = (value, withOffset = false) => localized(value, {hour, minute:'2-digit', hourCycle, ...(withOffset ? {timeZoneName:'shortOffset'} : {})}, clockLanguage);
   const date = (value, short = false) => localized(value, {day:'numeric', month:'short', ...(short ? {} : {year:'numeric'})}, dateLanguage);
   // A calendar date has no instant or display zone. Use the selected date
   // locale but preserve its literal day, including historical tariff validity.
@@ -1763,7 +1771,7 @@ function createFormatUi(language = 'en', timeZone = 'UTC', preferences = {}) {
     try { return new Intl.DateTimeFormat(dateLanguage, {timeZone:'UTC', day:'numeric', month:'short', ...(short ? {} : {year:'numeric'})}).format(instant); }
     catch (_) { return null; }
   };
-  const pointLabel = value => localized(value, {year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle, timeZoneName:'shortOffset'}, dateLanguage);
+  const pointLabel = value => localized(value, {year:'numeric', month:'short', day:'numeric', hour, minute:'2-digit', hourCycle, timeZoneName:'shortOffset'}, dateLanguage);
   const chartLabels = (values, resolution = 'hour') => {
     const showDate = resolution === 'day' || values.length > 1 && stamp(values.at(-1)) - stamp(values[0]) >= 86400000;
     const labels = values.map(value => resolution === 'day' ? date(value, true) : `${showDate ? date(value, true) + ' ' : ''}${clock(value)}`);
@@ -1829,7 +1837,7 @@ function createFormatUi(language = 'en', timeZone = 'UTC', preferences = {}) {
     if (!Number.isFinite(first) || !Number.isFinite(last) || last < first) return null;
     try {
       const day = new Intl.DateTimeFormat(dateLanguage, {timeZone, dateStyle:'medium'});
-      const clock = new Intl.DateTimeFormat(clockLanguage, {timeZone, hour:'2-digit', minute:'2-digit', hourCycle});
+      const clock = new Intl.DateTimeFormat(clockLanguage, {timeZone, hour, minute:'2-digit', hourCycle});
       return day.format(first) === day.format(last)
         ? `${day.format(first)} (${clock.format(first)}–${clock.format(last)})`
         : `${dateTime(from)} – ${dateTime(to)}`;
@@ -2332,7 +2340,9 @@ function createEnergyAnalysisViewV53({card, format} = {}) {
     const p=native.period_cost, complete=nativeComplete(snapshot), c=p.coverage;
     const label=complete?nativeCostLabel():p.status==='partial'?t('Partial cost recorded in HA','Niepełny koszt zapisany w HA'):t('HA recorded cost unavailable','Zapisany koszt HA niedostępny');
     const value=complete?nativeMoney(complete):p.status==='partial'?money(p.recorded_amount,p.currency):unknown();
-    const prices=native.current_prices.map(row=>[esc(row.source_id),esc(row.status==='ready'?money(row.price,row.currency)+'/kWh':unknown()),esc(dateTime(row.observed_at))]);
+    // Smart Reports 4.4.2: the entity's name, not its id ("HTK Grid import", not "sensor.htk_grid_import").
+    const sourceName=id=>{const name=card?._hass?.states?.[id]?.attributes?.friendly_name;return typeof name==='string'&&name.trim()?name:id;};
+    const prices=native.current_prices.map(row=>[esc(sourceName(row.source_id)),esc(row.status==='ready'?money(row.price,row.currency)+'/kWh':unknown()),esc(dateTime(row.observed_at))]);
     return `<section data-analysis-native-pricing><h4>${esc(label)}</h4><p><strong>${esc(value)}</strong>${p.status==='partial'?' · '+esc(t('Recorded subset only; full-period cost unavailable','Tylko zapisany podzbiór; koszt całego okresu niedostępny')):''}</p><p class="analysis-note">${esc(nativeDisclaimer())}</p>
       <details data-analysis-native-details><summary>${esc(t('Exact HA cost and source details','Dokładny koszt HA i źródło'))}</summary><p>${esc(label)}: ${esc(p.amount ?? p.recorded_amount ?? unknown())} ${esc(p.currency || '')}</p><p>${esc(t('Source hours measured / expected','Godziny źródeł zmierzone / oczekiwane'))}: ${esc(c.measured_source_hours)} / ${esc(c.expected_source_hours)}</p>${p.reason?`<p>${esc(p.reason)}</p>`:''}<ul>${native.provenance.map(row=>`<li>${esc(row.energy_source_id)} · ${esc(row.cost_statistic_id || unknown())}</li>`).join('')}</ul></details>
       ${prices.length?`<h4>${esc(t('Current prices · now','Bieżące ceny · teraz'))}</h4><p class="analysis-note">${esc(t('Observed now; not a price for the selected period. No historical cost is calculated from these prices.','Odczytane teraz; nie są cenami za wybrany okres. Nie obliczamy z nich kosztu historycznego.'))}</p>${table(t('Current prices · now','Bieżące ceny · teraz'),[t('Source','Źródło'),t('Price now','Cena teraz'),t('Observed at','Czas odczytu')],prices)}<details data-analysis-native-price-details><summary>${esc(t('Exact current price values','Dokładne wartości bieżących cen'))}</summary><ul>${native.current_prices.map(row=>`<li>${esc(row.source_id)}: ${esc(row.price ?? unknown())} ${esc(row.currency || '')}/kWh · ${esc(row.origin)} · ${esc(row.observed_at)}</li>`).join('')}</ul></details>`:''}</section>`;
@@ -2574,12 +2584,14 @@ function createEnergyAnalysisViewV53({card, format} = {}) {
     const none=t('No data: a matching breakdown for this selected period is unavailable.','Brak danych: rozbicie dla wybranego okresu jest niedostępne.');
     const title=`<h4>${esc(t('Energy by tariff zone','Energia według stref taryfy'))}</h4>`;
     const details=proof?zoneEntries(snapshot,snapshot.period_summary,{period:true}):null;
+    // Smart Reports 4.4.2: the list shows kWh to three places ("0,942 kWh", not "0,94200000000000724 kWh"); details keep the exact value.
+    const zoneKwh=value=>valid(value)?`${briefNumber(value,3,0)} kWh`:unknown();
     const rows=proof?.zones.map(zone=>{
       const ready=proof.status==='ready'&&zone.complete,label=zone.label&&zone.label!==zone.zone_id?zone.label:t('Unnamed tariff zone','Strefa taryfy bez nazwy');
-      return `<li data-analysis-period-zone style="border-inline-start:6px solid ${zoneColor(zone.version_id,zone.zone_id,snapshot)}"><strong>${esc(label)}</strong><span>${esc((ready?'':t('Recorded','Zarejestrowano')+': ')+quantity(ready?zone.kwh:zone.recorded_kwh))}</span><span>${esc(t('Usage cost','Koszt zużycia'))}: ${esc(money(ready?zone.usage_cost:null,proof.currency))}</span></li>`;
+      return `<li data-analysis-period-zone style="border-inline-start:6px solid ${zoneColor(zone.version_id,zone.zone_id,snapshot)}"><strong>${esc(label)}</strong><span>${esc((ready?'':t('Recorded','Zarejestrowano')+': ')+zoneKwh(ready?zone.kwh:zone.recorded_kwh))}</span><span>${esc(t('Usage cost','Koszt zużycia'))}: ${esc(money(ready?zone.usage_cost:null,proof.currency))}</span></li>`;
     }).join('')||'';
     const u=proof?.unattributed;
-    const unknownRow=u&&(u.recorded_kwh!==null||u.missing_seconds>0||u.reasons.length)?`<li data-analysis-period-unattributed><strong>${esc(t('Unattributed to a tariff zone','Bez przypisania do strefy taryfy'))}</strong><span>${esc(t('Recorded','Zarejestrowano'))}: ${esc(quantity(u.recorded_kwh))}</span></li>`:'';
+    const unknownRow=u&&(u.recorded_kwh!==null||u.missing_seconds>0||u.reasons.length)?`<li data-analysis-period-unattributed><strong>${esc(t('Unattributed to a tariff zone','Bez przypisania do strefy taryfy'))}</strong><span>${esc(t('Recorded','Zarejestrowano'))}: ${esc(zoneKwh(u.recorded_kwh))}</span></li>`:'';
     const note=proof?proof.status==='ready'?t('Entire selected period · usage costs exclude household fixed fees.','Cały wybrany okres · koszty zużycia nie obejmują opłat stałych gospodarstwa.'):proof.status==='unknown'?t('Tariff-zone assignment is unavailable. Recorded energy, if any, is shown separately.','Przypisanie do stref taryfy jest niedostępne. Zarejestrowaną energię, jeśli istnieje, pokazano osobno.'):proof.reason==='currency_or_basis_mismatch'?t('Recorded energy is shown. Costs cannot be combined across different currencies or price bases.','Pokazano zarejestrowaną energię. Nie można łączyć kosztów w różnych walutach lub podstawach cen.'):t('Partial breakdown · recorded energy and known amounts only.','Niepełne rozbicie · tylko zarejestrowana energia i znane kwoty.'):none;
     const shareDetail=share?`${t('Known cheap-zone energy','Znana energia w strefie taniej')}: ${quantity(share.known_cheap_kwh)} · ${t('Energy with known zone type','Energia ze znanym rodzajem strefy')}: ${quantity(share.classified_kwh)} · ${t('Full-period energy','Energia całego okresu')}: ${quantity(share.total_kwh)} · ${t('Full precision share','Udział z pełną precyzją')}: ${share.status==='ready'?ui.number(share.ratio,{style:'percent',maximumFractionDigits:100}):unknown()}`:t('Cheap-zone energy share is unavailable.','Udział energii w strefie taniej jest niedostępny.');
     const peakDetail=peak&&peak.kwh!==null?`${intervalText({from:peak.from,to:peak.to})} · ${quantity(peak.kwh)} · ${t('Hours tied at this value','Godziny z taką samą wartością')}: ${number(peak.tied_count)} · ${t('Measurement calendar','Kalendarz pomiarów')}: ${frame.timezone} · ${peak.reason==='measurement_timezone_unavailable'?t('Local measurement time is unavailable; absolute hour only.','Lokalny czas pomiaru jest niedostępny; znana jest tylko godzina bezwzględna.'):peak.local_start.slice(11,16)+' UTC'+peak.local_start.slice(-6)+' – '+peak.local_end.slice(11,16)+' UTC'+peak.local_end.slice(-6)}${peak.fold===1?' · '+t('Second occurrence of the local hour','Drugie wystąpienie lokalnej godziny'):''}${peak.status==='partial'||!snapshot.totals?.measurement_complete?' · '+t('Highest observed hour; the period is incomplete','Najwyższa zarejestrowana godzina; okres jest niepełny'):''}`:t('Highest hour is unavailable.','Najwyższa godzina jest niedostępna.');
@@ -3241,7 +3253,7 @@ function createFeatureAccessV53({card, guard}) {
   }
   function message() {
     if(!allowed()||status==='denied')return text('Administrator access is required. Reopen after your account access is confirmed.','Wymagany jest dostęp administratora. Otwórz ponownie po potwierdzeniu uprawnień konta.');
-    if(status==='unsupported')return text('Update HA Tools Email to manage household access, then reload. No changes were saved.','Zaktualizuj HA Tools Email, aby zarządzać dostępem domowników, a następnie wczytaj ponownie. Nie zapisano zmian.');
+    if(status==='unsupported')return (card._hass?.config?.components||[]).includes('ha_tools_email')?text('Update HA Tools Email to manage household access, then reload. No changes were saved.','Zaktualizuj HA Tools Email, aby zarządzać dostępem domowników, a następnie wczytaj ponownie. Nie zapisano zmian.'):text('Household access is managed by the HA Tools Email integration, which is not installed. Download HA Tools Email in HACS, restart Home Assistant and add it under Settings → Devices & services → Add integration. No changes were saved.','Dostępem domowników zarządza integracja HA Tools Email, która nie jest zainstalowana. Pobierz HA Tools Email w HACS, uruchom ponownie Home Assistant i dodaj ją w Ustawieniach → Urządzenia oraz usługi → Dodaj integrację. Nie zapisano zmian.');
     if(status==='conflict')return text('Access settings changed elsewhere. Your draft is kept. Reload explicitly before saving.','Ustawienia dostępu zmieniły się w innym miejscu. Zachowano szkic. Przed zapisem wczytaj ponownie.');
     if(status==='unconfirmed')return text('Save could not be confirmed. Your draft is kept. Reload before trying another save.','Nie udało się potwierdzić zapisu. Zachowano szkic. Wczytaj ponownie przed kolejnym zapisem.');
     if(status==='error')return text('Access settings could not be read. Reload explicitly to retry.','Nie udało się odczytać ustawień dostępu. Wczytaj ponownie, aby ponowić próbę.');
@@ -3270,7 +3282,7 @@ function createFeatureAccessV53({card, guard}) {
       }
       return `<div class="fa-rule" data-access-feature="${feature}" data-access-operation="${operation}"><label for="${prefix}">${operations[operation]}</label><select id="${prefix}" data-feature-access="mode" ${disabled?'disabled':''}>${modes.map(mode=>`<option value="${mode}" ${mode===rule.mode?'selected':''}>${modeName[mode]}${mode==='inherit'?' ('+defaultRole(feature,operation)+')':''}</option>`).join('')}</select>${choices}</div>`;
     };
-    body.innerHTML=`<style>[data-feature-access-body]{font-size:14px;overflow-wrap:anywhere;min-width:0}[data-feature-access-body] fieldset{border:1px solid var(--divider-color,#888);border-radius:8px;margin:16px 0;padding:12px;min-width:0}[data-feature-access-body] legend{font-weight:600;padding:0 4px}[data-feature-access-body] .fa-rule{display:grid;gap:6px;margin:10px 0}[data-feature-access-body] select,[data-feature-access-body] button{font:inherit;min-height:44px;color:var(--primary-text-color,#202124);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#888);border-radius:8px;padding:8px;max-width:100%}[data-feature-access-body] .fa-user{display:flex;align-items:center;gap:8px;min-height:44px}[data-feature-access-body] .fa-user input{width:22px;height:22px;flex:0 0 auto}[data-feature-access-body] :focus-visible{outline:3px solid var(--primary-color,#1565c0);outline-offset:2px}[data-feature-access-body] .fa-actions{display:flex;flex-wrap:wrap;gap:8px}</style>
+    body.innerHTML=`<style>[data-feature-access-body]{font-size:14px;overflow-wrap:anywhere;min-width:0}[data-feature-access-body] fieldset{border:1px solid var(--divider-color,#888);border-radius:8px;margin:16px 0;padding:12px;min-width:0}[data-feature-access-body] legend{font-weight:600;padding:0 4px}[data-feature-access-body] .fa-rule{display:grid;gap:6px;margin:10px 0}[data-feature-access-body] select,[data-feature-access-body] button{font:inherit;min-height:44px;color:var(--primary-text-color,#202124);background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#888);border-radius:8px;padding:8px;max-width:100%}[data-feature-access-body] .fa-user{display:flex;align-items:center;gap:8px;min-height:44px}[data-feature-access-body] .fa-user input{width:22px;height:22px;flex:0 0 auto}[data-feature-access-body] :focus-visible{outline:3px solid var(--primary-color,#1565c0);outline-offset:2px}[data-feature-access-body] .fa-actions{display:flex;flex-wrap:wrap;gap:8px}[data-feature-access-body] button{cursor:pointer}[data-feature-access-body] button:disabled{opacity:.5;cursor:not-allowed}</style>
       <p data-feature-access="explanation">${text('Visibility controls whether a feature is shown; visibility does not grant permission to read data or run actions. Home Assistant permissions remain the upper bound for each user. Active administrators retain access. Default keeps the existing household and administrator rules.','Widoczność określa, czy funkcja jest pokazywana; widoczność nie nadaje uprawnień do odczytu ani uruchamiania działań. Uprawnienia Home Assistant pozostają górną granicą dla każdego użytkownika. Aktywni administratorzy zachowują dostęp. Domyślnie zachowuje dotychczasowe reguły domowników i administratorów.')}</p>
       <p data-feature-access="status" role="status" aria-live="polite">${message()}</p>
       ${usersUnavailable?`<p>${text('The account list is unavailable. Existing selected users are kept. Reload to try again.','Lista kont jest niedostępna. Zachowano dotychczasowych wybranych użytkowników. Wczytaj ponownie, aby spróbować jeszcze raz.')}</p>`:''}
@@ -3379,7 +3391,7 @@ function createSmartAnalysisHostV53({card,initialSelection={}}) {
   for(const [key,en,pl]of [['overview','Summary','Podsumowanie'],['comparison','Comparison','Porównanie'],['rates','Rates and costs','Stawki i koszty']]){const b=root.ownerDocument.createElement('button');b.type='button';b.className='action';b.dataset.analysisAction='section';b.dataset.analysisValue=key;b.setAttribute('aria-pressed',String(section===key));b.textContent=text(en,pl);nav.append(b);}for(const format of ['csv','json']){let b=exportButtons.get(format);if(!b){b=root.ownerDocument.createElement('button');b.type='button';b.className='action';b.dataset.smartCalendarExport=format;b.addEventListener('click',()=>card._downloadExport(format));exportButtons.set(format,b);}b.disabled=state.status!=='ready';b.textContent=text('Export ','Eksport ')+format.toUpperCase();nav.append(b);}root.append(nav);
   const body=root.ownerDocument.createElement('div');
   if(state.status==='ready')body.innerHTML=view.markup(state.snapshot,{...selection,...options,section});
-  else{const p=root.ownerDocument.createElement('p');p.setAttribute('role','status');p.textContent=state.status==='error'?(state.error==='unknown_command'?text('Install or update HA Tools Email to use calendar analysis. Your standalone reports remain available.','Zainstaluj lub zaktualizuj HA Tools Email, aby korzystać z analizy kalendarzowej. Samodzielne raporty pozostają dostępne.'):text('Calendar analysis unavailable. Access or the server response could not be confirmed.','Analiza kalendarzowa niedostępna. Nie potwierdzono dostępu lub odpowiedzi serwera.')):text('Loading calendar analysis…','Ładowanie analizy kalendarzowej…');body.append(p);if(state.status==='error'&&state.error==='energy_not_configured'){const details=root.ownerDocument.createElement('details'),summary=root.ownerDocument.createElement('summary'),note=root.ownerDocument.createElement('p');details.dataset.analysisDiagnostics='';summary.textContent=text('Data details','Szczegóły danych');note.textContent=text('No grid import meter is configured.','Nie skonfigurowano licznika importu z sieci.');details.append(summary,note);body.append(details);}}root.append(body);
+  else{const p=root.ownerDocument.createElement('p');p.setAttribute('role','status');p.textContent=state.status==='error'?(state.error==='unknown_command'?card._emailBackendText(true):state.error==='energy_not_configured'?(card._hass?.user?.is_admin===true?text('Energy is not configured. Set it up in Settings → Dashboards → Energy and add your grid consumption.','Energia nie jest skonfigurowana. Skonfiguruj ją w Ustawieniach → Panele → Energia i dodaj zużycie z sieci.'):text('Energy is not configured. Ask an administrator to set it up.','Energia nie jest skonfigurowana. Poproś administratora o jej skonfigurowanie.')):text('Calendar analysis unavailable. Access or the server response could not be confirmed.','Analiza kalendarzowa niedostępna. Nie potwierdzono dostępu lub odpowiedzi serwera.')):text('Loading calendar analysis…','Ładowanie analizy kalendarzowej…');body.append(p);if(state.status==='error'&&state.error==='energy_not_configured'&&card._hass?.user?.is_admin===true){const link=root.ownerDocument.createElement('a');link.className='fixed-link';link.href='/config/energy';link.textContent=text('Open Energy configuration','Otwórz konfigurację energii');body.append(link);}if(state.status==='error'&&state.error==='energy_not_configured'){const details=root.ownerDocument.createElement('details'),summary=root.ownerDocument.createElement('summary'),note=root.ownerDocument.createElement('p');details.dataset.analysisDiagnostics='';summary.textContent=text('Data details','Szczegóły danych');note.textContent=text('No grid import meter is configured.','Nie skonfigurowano licznika importu z sieci.');details.append(summary,note);body.append(details);}}root.append(body);
   const retry=root.ownerDocument.createElement('button');retry.type='button';retry.className='action';retry.dataset.analysisAction='retry';retry.textContent=text('Retry','Ponów');root.append(retry);
   const nextCalendar=root.querySelector('[data-analysis-calendar-options]');if(nextCalendar)nextCalendar.open=calendarOpen;
   if(saved){const next=[...root.querySelectorAll('[data-analysis-action]')].find(e=>e.dataset.analysisAction===saved.action&&e.dataset.analysisValue===saved.value);if(next){if(saved.draft!==null&&next.matches('input'))next.value=saved.draft;next.focus({preventScroll:true});}}
@@ -3476,7 +3488,7 @@ function createSmartReportPanelV53({host,getHass,getConfig,getSourceKey,getSelec
       const dialog=doc.createElement('dialog');
       dialog.setAttribute('data-smart-report-panel','');dialog.setAttribute('aria-label',r.title);
       const style=doc.createElement('style');
-      style.textContent='dialog[data-smart-report-panel]{box-sizing:border-box;width:min(1100px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:12px;border:1px solid var(--divider-color,#888);border-radius:16px;background:var(--primary-background-color,#fff);color:var(--primary-text-color,#222);overflow:auto}dialog[data-smart-report-panel]::backdrop{background:rgba(0,0,0,.5)}dialog[data-smart-report-panel] [data-smart-panel-close]{min-width:44px;min-height:44px;font:inherit;display:block;margin-inline-start:auto;margin-block-end:8px}dialog[data-smart-report-panel] :focus-visible{outline:3px solid var(--primary-color,#1565c0);outline-offset:2px}';
+      style.textContent='dialog[data-smart-report-panel]{box-sizing:border-box;width:min(1100px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:12px;border:1px solid var(--divider-color,#888);border-radius:16px;background:var(--primary-background-color,#fff);color:var(--primary-text-color,#222);overflow:auto}dialog[data-smart-report-panel]::backdrop{background:rgba(0,0,0,.5)}dialog[data-smart-report-panel] [data-smart-panel-close]{min-width:44px;min-height:44px;font:inherit;display:block;margin-inline-start:auto;margin-block-end:8px;padding:8px 16px;border:1px solid var(--divider-color,#888);border-radius:9px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);cursor:pointer}dialog[data-smart-report-panel] :focus-visible{outline:3px solid var(--primary-color,#1565c0);outline-offset:2px}';
       const close=doc.createElement('button');close.type='button';close.setAttribute('data-smart-panel-close','');
       close.textContent=r.language==='pl'?'Zamknij raport':'Close report';
       close.addEventListener('click',()=>this.closeDialog());
@@ -4039,9 +4051,9 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
 }
 
 // END SMART SURFACE ha-tools-dashboard-placement.js
-// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5
+// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.4 SHA256 eaa3d374bd3d8ba44d6badd03dbf8c706b1e502c20209fd7f6fa7c5a8f5223eb
 // HA_CARD_LAYOUT_START
-// HA Tools card layout DB1 1.0.3 (ha-tools-shared shared/ha-tools-card-layout.js):
+// HA Tools card layout DB1 1.0.4 (ha-tools-shared shared/ha-tools-card-layout.js):
 // variants, sections grid, appearance, tap/hold/double actions, small-card
 // summary rendering, full-card dialog, ha-form editor schema and guarded
 // registration. Vendored inside each consumer's closure, never a window API.
@@ -4061,10 +4073,24 @@ dialog[data-ha-tools-placement]{box-sizing:border-box;width:min(640px,calc(100vw
 //   `variant` absent (normalized.variant === null) means the tool's own legacy
 //   rendering and SPEC.fullGrid: existing YAML must render exactly as before.
 //   Persist the raw config; the normalized object is runtime-only.
+//
+// State colours (1.0.4, one rule for the portfolio): ok and idle colour only
+// the icon. warn and error also tint the card background with the theme's
+// --warning-color / --error-color at STATE_TINT % over the card background
+// (a translucent layer, so `flat` tints whatever is behind it the same way);
+// text on a tinted card keeps >= 4.5:1 in HA's light and dark themes.
+// accent: theme opts out (theme colour instead of state colour). Themes and
+// card-mod override the layer with --ha-tools-warn-tint / --ha-tools-error-tint.
+// Tools must not add their own state background on top of it.
+// Compact (1.0.4): its height does not depend on width or the user's role.
+// Every line is one line with an ellipsis and its full text in `title`;
+// action buttons never wrap; when quick actions are configured but none is
+// offered to this user (e.g. administrator-only actions for a household
+// member) the empty action row keeps its height.
 function createCardLayoutV1() {
   // Not named VERSION: frontend publish checks take a plugin's own version from
   // a version constant of that name in the asset, and this module is vendored into plugins.
-  const LAYOUT_VERSION = '1.0.3';
+  const LAYOUT_VERSION = '1.0.4';
   const VARIANTS = ['button', 'tile', 'compact', 'full'];
   const TAP_KINDS = ['full', 'more-info', 'navigate'];
   const GESTURE_KINDS = ['none', 'full', 'more-info', 'navigate'];
@@ -4088,6 +4114,8 @@ function createCardLayoutV1() {
   // a live dashboard): 42 px icon circle, 24 px glyph, 10 px to the text, 13/18
   // name, 12/18 state at 70 % opacity, 16 px after the text.
   const BUTTON = {icon:42, glyph:24, textGap:10, name:13, state:12, line:18, end:16, stateOpacity:0.7};
+  // Background tint of warn and error cards, in % of the state colour.
+  const STATE_TINT = 16;
   const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
   const ICON = /^[a-z0-9-]+:[a-z0-9-]+$/;
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
@@ -4547,6 +4575,7 @@ button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offs
     if (normalized.accent === 'theme') {
       vars['--hat-l-accent'] = 'var(--ha-tools-accent,var(--primary-color,#03a9f4))';
       vars['--hat-l-glyph'] = 'var(--hat-l-accent)';
+      vars['--hat-l-tint'] = 'transparent';
     }
     return vars;
   }
@@ -4568,6 +4597,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 .hat-l[data-state=error]{--hat-l-state:var(--error-color,#db4437)}
 .hat-l[data-state=idle]{--hat-l-state:var(--disabled-text-color,var(--secondary-text-color,#727272))}
 .hat-l[data-state=warn],.hat-l[data-state=error]{--hat-l-glyph:var(--hat-l-accent)}
+.hat-l[data-state=warn]{--hat-l-tint:var(--ha-tools-warn-tint,color-mix(in srgb,var(--hat-l-state) ${STATE_TINT}%,transparent))}
+.hat-l[data-state=error]{--hat-l-tint:var(--ha-tools-error-tint,color-mix(in srgb,var(--hat-l-state) ${STATE_TINT}%,transparent))}
+.hat-l[data-state=warn],.hat-l[data-state=error]{background:linear-gradient(var(--hat-l-tint),var(--hat-l-tint)),var(--hat-l-bg)}
+.hat-l[data-variant=compact][data-state=warn] .hat-l-line,.hat-l[data-variant=compact][data-state=error] .hat-l-line,.hat-l[data-state=warn] .hat-l-summary,.hat-l[data-state=error] .hat-l-summary{color:color-mix(in srgb,var(--primary-text-color,#212121) 80%,transparent)}
 .hat-l[data-variant=button]{block-size:var(--hat-l-pill-h)}
 .hat-l-main{flex:1 1 auto;min-inline-size:0;display:flex;align-items:center;gap:${b.textGap}px;align-self:stretch;cursor:pointer;border-radius:inherit;outline:none;-webkit-tap-highlight-color:transparent;user-select:none}
 .hat-l-main:focus-visible,.hat-l button:focus-visible{outline:2px solid var(--primary-color,#03a9f4);outline-offset:-2px}
@@ -4594,6 +4627,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 .hat-l[data-variant=compact] .hat-l-line{font-size:14px;line-height:${m.line}px;text-align:end}
 .hat-l-summary{font-size:13px;line-height:${m.line}px;color:var(--secondary-text-color,#727272);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hat-l[data-variant=compact] .hat-l-actions button{flex:1 1 0;min-inline-size:0}
+.hat-l[data-variant=compact] .hat-l-actions[data-hat-reserved]{block-size:${m.action}px}
 @container (max-width:239px){.hat-l[data-variant=button] .hat-l-actions,.hat-l[data-variant=tile] .hat-l-actions,.hat-l[data-variant=button] .hat-l-line .hat-l-secondary,.hat-l[data-variant=tile] .hat-l-line .hat-l-secondary{display:none}.hat-l-action-label{display:none}}
 @container (max-width:140px){.hat-l-name,.hat-l-line .hat-l-secondary,.hat-l[data-variant=button] .hat-l-actions,.hat-l[data-variant=tile] .hat-l-actions{display:none}.hat-l-main{gap:6px}.hat-l[data-variant=button] .hat-l-icon,.hat-l[data-variant=tile] .hat-l-icon{inline-size:${m.icon}px;block-size:${m.icon}px;--mdc-icon-size:22px}.hat-l[data-variant=button] .hat-l-text,.hat-l[data-variant=tile] .hat-l-text{padding-inline-end:0}.hat-l[data-variant=button] .hat-l-line,.hat-l[data-variant=tile] .hat-l-line{line-height:${m.small}px}}
 @container (max-width:90px){.hat-l-icon{display:none}}`;
@@ -4628,12 +4662,14 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const actions = (allowed ? allowed.map(id => s.actions.find(a => a.id === id)).filter(Boolean) : s.actions).slice(0, limit);
     const spoken = [name, s.value, s.secondary].filter(Boolean).join(', ');
     const style = styleAttr(appearanceVars(n));
-    const line = showState && (s.value || s.secondary) ? `<span class="hat-l-line">${s.value ? `<span class="hat-l-value">${esc(s.value)}</span>` : ''}${s.secondary && variant !== 'compact' ? `<span class="hat-l-secondary">${esc(s.secondary)}</span>` : ''}</span>` : '';
+    const compact = variant === 'compact', tip = text => compact && text ? ` title="${esc(text)}"` : '';
+    const line = showState && (s.value || s.secondary) ? `<span class="hat-l-line"${tip(s.value)}>${s.value ? `<span class="hat-l-value">${esc(s.value)}</span>` : ''}${s.secondary && variant !== 'compact' ? `<span class="hat-l-secondary">${esc(s.secondary)}</span>` : ''}</span>` : '';
     const main = `<div class="hat-l-main" role="button" tabindex="0" data-hat-open data-hat-name="${esc(dialogName)}" aria-label="${esc(spoken || name || icon)}">`
       + (showIcon ? `<span class="hat-l-icon" aria-hidden="true"><ha-icon icon="${esc(icon)}"></ha-icon></span>` : '')
-      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name">${esc(name)}</span>` : ''}${line}</span></div>`;
-    const summaryRow = variant === 'compact' && showState && s.secondary ? `<div class="hat-l-summary">${esc(s.secondary)}</div>` : '';
-    const buttons = actions.length ? `<div class="hat-l-actions">${actions.map(a => `<button type="button" data-hat-action="${esc(a.id)}" aria-label="${esc(a.label)}"${variant === 'button' ? ` title="${esc(a.label)}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? `<ha-icon icon="${esc(a.icon)}" aria-hidden="true"></ha-icon>` : ''}<span class="hat-l-action-label">${esc(a.label)}</span></button>`).join('')}</div>` : '';
+      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name" title="${esc(name)}">${esc(name)}</span>` : ''}${line}</span></div>`;
+    const summaryRow = variant === 'compact' && showState && s.secondary ? `<div class="hat-l-summary"${tip(s.secondary)}>${esc(s.secondary)}</div>` : '';
+    const buttons = actions.length ? `<div class="hat-l-actions">${actions.map(a => `<button type="button" data-hat-action="${esc(a.id)}" aria-label="${esc(a.label)}"${variant === 'button' || compact ? ` title="${esc(a.label)}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? `<ha-icon icon="${esc(a.icon)}" aria-hidden="true"></ha-icon>` : ''}<span class="hat-l-action-label">${esc(a.label)}</span></button>`).join('')}</div>`
+      : compact && Array.isArray(n.quick_actions) && n.quick_actions.length ? '<div class="hat-l-actions" data-hat-reserved aria-hidden="true"></div>' : '';
     return `<div class="hat-l" data-variant="${variant}" data-appearance="${esc(APPEARANCES.includes(n.appearance) ? n.appearance : 'card')}" data-state="${s.state}"${style ? ` style="${esc(style)}"` : ''}>${main}${summaryRow}${buttons}</div>`;
   }
   // The original DB1 tile API: one value, one secondary line, one action.
@@ -4840,8 +4876,38 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const secondary = [];
     if (zoneLabel) secondary.push(`${t('Tariff','Taryfa')} ${zoneLabel}`);
     if (classification !== 'cheap' && nextCheap && Date.parse(nextCheap) > Date.now()) secondary.push(`${t('cheap from','tania od')} ${format.clock(nextCheap)}`);
-    return {value:parts.length ? parts.join(' · ') : t('Unknown','Brak danych'), secondary:secondary.join(' · '),
+    return {value:parts.length ? parts.join(' · ') : t('No data','Brak danych'), secondary:secondary.join(' · '),
       state:classification === 'expensive' ? 'warn' : parts.length || zoneLabel ? 'ok' : 'idle', kwhText, costText};
+  };
+  // 4.4.2: an entity named in the card's YAML (tap_entity, or the entity of a more-info
+  // tap, hold or double tap) that no longer exists (renamed or removed) is named on the card with how to fix it: administrators edit the card, household
+  // members ask an administrator. Only the card's own YAML is read; nothing is reported
+  // before Home Assistant has sent its states.
+  const SMART_ENTITY_REF = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+  const smartEntityRefsV442 = config => {
+    const out = [], c = config || {};
+    const add = (key, id) => { id = typeof id === 'string' ? id.trim() : ''; if (SMART_ENTITY_REF.test(id) && !out.some(ref => ref.id === id)) out.push({key, id}); };
+    add('tap_entity', c.tap_entity);
+    for (const key of ['tap_target','hold_action','double_tap_action']) if (c[key] && typeof c[key] === 'object' && !Array.isArray(c[key])) add(`${key}.entity`, c[key].entity);
+    // Report statistics (energy_*_statistics, energy_entity) are Recorder statistic ids, not
+    // entities: they may outlive their entity, and the report already says when one has no data.
+    return out;
+  };
+  const smartMissingEntitiesV442 = (config, hass) => {
+    const states = hass?.states;
+    if (!states || typeof states !== 'object') return [];
+    let loaded = false; for (const _ in states) { loaded = true; break; }
+    return loaded ? smartEntityRefsV442(config).filter(ref => !Object.prototype.hasOwnProperty.call(states, ref.id)) : [];
+  };
+  const smartMissingTextV442 = (missing, hass) => {
+    const pl = String(languageOf(hass)).startsWith('pl'), t = (en, polish) => pl ? polish : en;
+    const short = missing.length > 1 ? t('Entities not found','Nie znaleziono encji') : t('Entity not found','Nie znaleziono encji');
+    const help = hass?.user?.is_admin === true
+      ? t('Edit this card and choose an existing entity in the visual editor, or correct the entity id in YAML.','Edytuj tę kartę i wybierz istniejącą encję w edytorze wizualnym albo popraw identyfikator encji w YAML.')
+      : t('Ask an administrator to update this card.','Poproś administratora o aktualizację tej karty.');
+    // 4.4.2: the line on a Button or Tile is shorter, so it fits a half-width card on a phone; the full text is the tooltip.
+    const line = missing.length > 1 ? t('Missing entities','Brak encji') : t('Missing entity','Brak encji');
+    return {short, line, long:`${short}: ${missing.map(ref => `${ref.id} (${ref.key})`).join(', ')}. ${t('It may have been renamed or removed.','Mogła zostać przemianowana lub usunięta.')} ${help}`};
   };
   // variant: button. In the scaffold (own-analysis) mode the report card stays
   // hidden under the button and only feeds its numbers.
@@ -4849,7 +4915,29 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 :host([data-smart-size=button]) ha-card.card,:host([data-smart-size=tile]) ha-card.card{display:none!important}
 [data-smart-button]{block-size:100%}
 @container (max-width:140px){.hat-l[data-variant=button] [data-smart-rest],.hat-l[data-variant=tile] [data-smart-rest]{display:none}}
-.hat-l[data-state=warn]:not([style*="--hat-l-accent"]),.hat-l[data-state=error]:not([style*="--hat-l-accent"]){background:color-mix(in srgb,var(--hat-l-state) 22%,var(--hat-l-bg))}`;
+@container (max-width:179px){.hat-l[data-variant=button] [data-smart-rest],.hat-l[data-variant=tile] [data-smart-rest]{display:none}}
+@container (max-width:239px){[data-smart-missing] .hat-l .hat-l-line .hat-l-value{display:none}[data-smart-missing] .hat-l[data-variant] .hat-l-line .hat-l-secondary{display:inline}[data-smart-missing] .hat-l .hat-l-line .hat-l-secondary::before{content:none}}`;
+
+  // 4.4.2: names of common domains when Home Assistant has not loaded their titles (English, Polish).
+  const SMART_DOMAIN_NAMES = {
+    sensor:['Sensor','Czujnik'], binary_sensor:['Binary sensor','Czujnik binarny'], automation:['Automation','Automatyzacja'],
+    script:['Script','Skrypt'], scene:['Scene','Scena'], light:['Light','Światło'], switch:['Switch','Przełącznik'],
+    person:['Person','Osoba'], zone:['Zone','Strefa'], sun:['Sun','Słońce'], weather:['Weather','Pogoda'],
+    update:['Update','Aktualizacja'], todo:['To-do list','Lista zadań'], tts:['Text-to-speech','Zamiana tekstu na mowę'],
+    conversation:['Conversation','Konwersacja'], event:['Event','Zdarzenie'], device_tracker:['Device tracker','Lokalizator urządzenia'],
+    climate:['Climate','Klimat'], cover:['Cover','Roleta'], fan:['Fan','Wentylator'], lock:['Lock','Zamek'],
+    media_player:['Media player','Odtwarzacz mediów'], camera:['Camera','Kamera'], button:['Button','Przycisk'],
+    number:['Number','Liczba'], select:['Select','Wybór'], input_boolean:['Toggle','Przełącznik pomocniczy'],
+    input_number:['Number helper','Pomocnik liczbowy'], input_select:['Dropdown','Lista rozwijana'], input_text:['Text helper','Pomocnik tekstowy'],
+    input_datetime:['Date and time helper','Pomocnik daty i czasu'], input_button:['Button helper','Pomocnik przycisku'],
+    timer:['Timer','Minutnik'], counter:['Counter','Licznik'], calendar:['Calendar','Kalendarz'], vacuum:['Vacuum','Odkurzacz'],
+    water_heater:['Water heater','Podgrzewacz wody'], alarm_control_panel:['Alarm panel','Panel alarmowy'], siren:['Siren','Syrena'],
+    remote:['Remote','Pilot'], text:['Text','Tekst'], date:['Date','Data'], time:['Time','Czas'], datetime:['Date and time','Data i czas'],
+    image:['Image','Obraz'], notify:['Notifications','Powiadomienia'], valve:['Valve','Zawór'], lawn_mower:['Lawn mower','Kosiarka'],
+    humidifier:['Humidifier','Nawilżacz'], schedule:['Schedule','Harmonogram'], stt:['Speech-to-text','Zamiana mowy na tekst'],
+    wake_word:['Wake word','Słowo aktywujące'], assist_satellite:['Assist satellite','Satelita Assist'], ai_task:['AI task','Zadanie AI'],
+    group:['Group','Grupa'], plant:['Plant','Roślina'], air_quality:['Air quality','Jakość powietrza'], event_entity:['Event','Zdarzenie'],
+  };
 
   class HASmartReports extends HTMLElement {
     constructor() {
@@ -4972,6 +5060,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         const index = smartEnergyEntitiesV44(hass);
         if (!index?.any || this._entityStateKeyV44(index) !== this._tileEntityKeyV44) this._renderEnergyState();
       }
+      this._syncMissingEntityV442();
     }
 
     _backgroundRefreshDue() {
@@ -5080,6 +5169,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         this._scheduleRefresh(true);
       }
       this._syncButtonModeV44();
+      this._syncMissingEntityV442();
     }
 
     getCardSize() { return CARD_LAYOUT.cardSize(this._layoutV44 || {variant:null}, SMART_LAYOUT_SPEC, {expanded:this._simpleExpanded === true}); }
@@ -5135,13 +5225,38 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (this.hasAttribute('data-smart-size')) this.removeAttribute('data-smart-size');
     }
 
+    // 4.4.2: keeps the missing-entity notice current on every surface: a line above
+    // the full report, a line in the compact card, the warning line of button and tile.
+    _syncMissingEntityV442() {
+      const root = this.shadowRoot;
+      if (!root) return;
+      const missing = smartMissingEntitiesV442(this._rawConfigV44, this._hass);
+      const key = JSON.stringify([missing, this._hass?.user?.is_admin === true, languageOf(this._hass)]);
+      if (['button','tile'].includes(this._config?.variant) && root.querySelector('[data-smart-button]') && key !== this._missingKeyV442) this._renderButtonV44();
+      const text = missing.length ? smartMissingTextV442(missing, this._hass).long : '';
+      const host = !this._scaffoldRendered ? null : this._simpleReport() ? (this._config.variant === 'compact' ? root.querySelector('[data-smart-simple=compact]') : null) : root.querySelector('.card');
+      for (const note of root.querySelectorAll('[data-smart-missing-entity]')) if (!text || note.parentNode !== host) note.remove();
+      if (!text || !host) return;
+      let note = [...host.children].find(node => node.hasAttribute('data-smart-missing-entity'));
+      if (!note) {
+        note = document.createElement('p'); note.dataset.smartMissingEntity = ''; note.setAttribute('role','status');
+        // Inline, so cards without a missing entity keep exactly their earlier style sheet.
+        const small = host.matches('[data-smart-simple]');
+        note.style.cssText = (small ? 'margin:0;padding:4px 8px;font-size:12px;line-height:16px' : 'margin:12px 16px 0;padding:8px 12px;border-radius:8px;background:var(--secondary-background-color,#f3f4f6);font-size:14px;line-height:20px')
+          + ';border-inline-start:4px solid var(--warning-color,#b45309);color:var(--primary-text-color,#111827);overflow-wrap:break-word';
+        const heading = small ? [...host.children].find(node => node.localName === 'h2') : null;
+        if (heading) heading.after(note); else host.prepend(note);
+      }
+      if (note.textContent !== text) note.textContent = text;
+    }
+
     _smartSummaryV44() {
       const hass = this._hass, pl = String(languageOf(hass)).startsWith('pl');
       const base = {icon:'mdi:chart-box-outline', name:this._config.title, actions:[]};
       if (this._config.variant === 'tile') return {...base, value:pl ? 'Wczytywanie…' : 'Loading…', secondary:'', state:'idle', ...(this._ownSummaryV44 || {})};
       const index = smartEnergyEntitiesV44(hass);
       if (index?.any) return {...base, ...smartEntitySummaryV44(hass, index)};
-      return {...base, value:pl ? 'Brak danych' : 'Unknown', secondary:'', state:'idle', ...(this._ownSummaryV44 || {})};
+      return {...base, value:pl ? 'Brak danych' : 'No data', secondary:'', state:'idle', ...(this._ownSummaryV44 || {})};
     }
 
     _renderButtonV44() {
@@ -5159,10 +5274,21 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       let summary = null;
       try { summary = this._smartSummaryV44(); } catch (_) { summary = null; }
       const layout = this._layoutV44 || {variant:size};
+      // 4.4.2: a missing entity turns the line into a warning; the value stays and the full text is spoken and in the tooltip.
+      const missing = smartMissingEntitiesV442(this._rawConfigV44, this._hass);
+      this._missingKeyV442 = JSON.stringify([missing, this._hass?.user?.is_admin === true, languageOf(this._hass)]);
+      const notice = missing.length ? smartMissingTextV442(missing, this._hass) : null;
+      if (notice) summary = {...(summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—'}), secondary:notice.line, state:'warn'};
+      // 4.4.2: below 240 px the module hides the second part of the line; a missing entity then shows its warning there
+      // instead of the value (half-width Sections cards), so the amber tint is never left unexplained.
+      mount.toggleAttribute('data-smart-missing', !!notice);
       let html = CARD_LAYOUT.renderSummary(layout, summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—', state:'idle'}, smartEscapeV44);
       // The tile's period and source stay in the tooltip and the spoken description.
-      if (tile) { const tip = typeof this._ownSummaryV44?.tooltip === 'string' ? this._ownSummaryV44.tooltip : '';
+      if (tile) { const tip = notice ? notice.long : typeof this._ownSummaryV44?.tooltip === 'string' ? this._ownSummaryV44.tooltip : '';
         html = html.replace('data-hat-open ', `data-hat-open data-smart-open ${tip ? `title="${smartEscapeV44(tip)}" aria-description="${smartEscapeV44(tip)}" ` : ''}`); }
+      else if (notice) html = html.replace('data-hat-open ', `data-hat-open title="${smartEscapeV44(notice.long)}" aria-description="${smartEscapeV44(notice.long)}" `);
+      // 4.4.2: the whole line in the tooltip when a narrow button shortens it ("0.9 kWh" of "0.9 kWh · 0.47 PLN").
+      else if (typeof summary?.value === 'string' && summary.value) html = html.replace('data-hat-open ', `data-hat-open title="${smartEscapeV44([summary.value, summary.secondary].filter(Boolean).join(' · '))}" `);
       // Like the tile, a button 140 px wide or less keeps only "5,5 kWh", never a cut "kWh · …"
       // (below 240 px the module already drops the secondary line); the spoken label stays whole.
       const value = typeof summary?.value === 'string' ? summary.value : '', cut = value.indexOf(' · ');
@@ -5230,24 +5356,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           [data-smart-simple=compact]{grid-template-columns:minmax(0,1fr) auto}
           [data-smart-simple=compact] .smart-simple-status{grid-column:2;grid-row:1;align-self:center;text-align:end}
           [data-smart-simple=compact]>:not(h2):not(.smart-simple-status){grid-column:1/-1}
-          [data-smart-simple=tile]{position:relative;height:56px;grid-template-columns:32px minmax(0,1fr);gap:0 8px;padding:8px}
-          [data-smart-simple=tile] ha-icon{grid-column:1;grid-row:1/3;align-self:center;display:flex;align-items:center;justify-content:center;width:32px;height:32px;--mdc-icon-size:20px;border-radius:50%;color:var(--ha-tools-accent,var(--sr-tile-state));background:color-mix(in srgb,var(--ha-tools-accent,var(--sr-tile-state)) 18%,transparent)}
-          [data-smart-simple=tile]{--sr-tile-state:var(--disabled-text-color,var(--secondary-text-color,#727272))}[data-smart-simple=tile][data-smart-state=ok]{--sr-tile-state:var(--success-color,#43a047)}[data-smart-simple=tile][data-smart-state=warn]{--sr-tile-state:var(--warning-color,#ffa600)}
-          [data-smart-simple=tile][data-smart-state=warn]:not([data-smart-accent]){background:color-mix(in srgb,var(--sr-tile-state) 22%,transparent)}
-          [data-smart-simple=tile] h2{grid-column:2;align-self:end;pointer-events:none}
-          [data-smart-simple=tile] [data-smart-import]{grid-column:2;font-size:12px;line-height:16px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
-          [data-smart-simple=tile] button{position:absolute;inset:0;width:100%;height:100%;min-height:44px;min-width:44px;padding:0;border:0;background:transparent;border-radius:inherit}
-          [data-smart-simple=tile] button:focus-visible{outline:3px solid var(--primary-color);outline-offset:-3px}
           .card[data-smart-appearance=pill][data-smart-size=tile]{border-radius:var(--ha-tools-card-radius,999px)}
           .card[data-smart-appearance=pill][data-smart-size=compact]{border-radius:var(--ha-tools-card-radius,28px)}
           .card[data-smart-appearance=flat]{background:var(--ha-tools-card-background,transparent);border:var(--ha-tools-card-border,none);box-shadow:none}
-          [data-smart-hide~=icon]>ha-icon,[data-smart-hide~=name]>h2,[data-smart-simple=tile][data-smart-hide~=state] [data-smart-import],[data-smart-simple=compact][data-smart-hide~=state] .smart-simple-status{display:none}
-          [data-smart-simple=tile][data-smart-hide~=icon]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile][data-smart-hide~=icon]>h2,[data-smart-simple=tile][data-smart-hide~=icon]>[data-smart-import]{grid-column:1}
-          [data-smart-simple=tile][data-smart-hide~=name] [data-smart-import]{grid-row:1/3;align-self:center}
-          [data-smart-accent=theme]>ha-icon{color:var(--ha-tools-accent,var(--primary-color));background:color-mix(in srgb,var(--ha-tools-accent,var(--primary-color)) 14%,transparent)}
-          @container smart-report (max-width:140px){[data-smart-simple=tile]{column-gap:6px;padding:8px 6px}[data-smart-simple=tile] h2,[data-smart-simple=tile] [data-smart-rest]{display:none}[data-smart-simple=tile] [data-smart-import]{grid-row:1/3;align-self:center}}
-          @container smart-report (max-width:90px){[data-smart-simple=tile]{grid-template-columns:minmax(0,1fr)}[data-smart-simple=tile] ha-icon{display:none}[data-smart-simple=tile]>h2,[data-smart-simple=tile]>[data-smart-import]{grid-column:1}}
-          .card.smart-simple-card [data-smart-simple=tile]{height:calc(56px - 2 * var(--ha-card-border-width,1px))}
+          [data-smart-hide~=name]>h2,[data-smart-simple=compact][data-smart-hide~=state] .smart-simple-status{display:none}
 
         </style>
         <ha-card class="card">
@@ -5262,7 +5374,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
             <div class="toolbar-actions"><button class="action" type="button" id="exportCsvBtn" disabled>${this._t("Export CSV")}</button><button class="action primary" type="button" id="exportJsonBtn" disabled>${this._t("Export JSON")}</button></div>
           </div>
           <main class="pane" id="content"></main>
-          <footer class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 0;background:none;border:0;box-shadow:none;min-height:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-direction:row;justify-content:flex-start;text-align:left"><a href="https://buymeacoffee.com/macsiem" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--secondary-text-color,#64748b);font-weight:400;text-decoration:underline">${this._t("Optional support for HA Tools")}</a><button type="button" class="support-dismiss" aria-label="${this._t("Dismiss support link")}" style="margin-left:auto;padding:2px 6px;min-height:0;line-height:1;border:0;background:none;color:var(--secondary-text-color,#64748b);cursor:pointer">×</button></footer>
+          <footer class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 16px 4px 20px;background:none;border:0;box-shadow:none;min-height:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-direction:row;justify-content:flex-start;text-align:left"><a href="https://buymeacoffee.com/macsiem" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--secondary-text-color,#64748b);font-weight:400;text-decoration:underline">${this._t("Optional support for HA Tools")}</a><button type="button" class="support-dismiss" aria-label="${this._t("Dismiss support link")}" style="margin-left:auto;padding:2px 6px;min-height:0;line-height:1;border:0;background:none;color:var(--secondary-text-color,#64748b);cursor:pointer">×</button></footer>
         </ha-card>`;
       this._scaffoldRendered = true;
       this.shadowRoot.querySelector('.support-dismiss').addEventListener('click', () => {
@@ -5756,9 +5868,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       try {
         prefs = await read({ type: 'energy/get_prefs' });
       } catch (error) {
-        // Core reports an unconfigured Energy Dashboard as not_found / No prefs.
+        // Core reports an unconfigured Energy Dashboard as not_found / No prefs, and
+        // unknown_command while the energy integration is not loaded at all.
         // This applies only to preference discovery, never Recorder failures.
-        if (!error || error.code !== 'not_found') throw error;
+        if (!error || (error.code !== 'not_found' && error.code !== 'unknown_command')) throw error;
         prefs = null;
       }
       if (!this._isCurrentEnergyRequest(generation)) return null;
@@ -6382,7 +6495,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const label = document.createElement('label'); label.className = 'comparison-toggle section';
       const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = this._config.compare_previous_period === true;
       checkbox.dataset.comparePreviousPeriod = '';
-      const text = document.createElement('span'); text.textContent = this._t('Compare previous local-calendar period');
+      const text = document.createElement('span'); text.textContent = /^pl(?:[-_]|$)/i.test(languageOf(this._hass)) ? this._t('Compare previous local-calendar period') : 'Compare with the previous period';
       checkbox.addEventListener('change', () => {
         this._config = { ...this._config, compare_previous_period: checkbox.checked };
         this._comparisonSelectedDay = null; this._comparisonDataPage = 0; this._comparisonChartPage = 0;
@@ -6526,7 +6639,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
               button.dataset.availability=value===null?'gap':metric.status==='ready'?'ready':'partial';button.setAttribute('aria-pressed',String(selected?.index===day.index));
               const date=document.createElement('span');date.textContent=`${this._t(side==='current'?'Current period':'Previous period')} · ${snapshot?this._formatPeriodDate(snapshot.start,pair.current.period.time_zone):'—'}`;
               const amount=document.createElement('strong');amount.textContent=`${this._formatNumber(value,2)} ${metric?.unit || unit}`;
-              const status=document.createElement('small');status.textContent=`${this._t(metric?.status || 'no_data')} · ${this._formatNumber(metric?.observed_source_hours,2)}/${this._formatNumber(metric?.expected_source_hours,2)} ${this._t('source hours')}`;
+              const status=document.createElement('small');status.textContent=`${this._t(metric?.status || 'no_data')} · ${this._formatNumber(metric?.observed_source_hours,2)}/${this._formatNumber(metric?.expected_source_hours,2)} ${this._sourceHoursText(metric?.expected_source_hours)}`;
               const track=document.createElement('span');track.className=`comparison-track${signed?' signed':''}`;track.setAttribute('aria-hidden','true');
               if(typeof value==='number'&&Number.isFinite(value)){const fill=document.createElement('span');fill.className='comparison-fill';const width=scale?Math.min(signed?50:100,Math.abs(value)/scale*(signed?50:100)):0;fill.style.width=`${width}%`;fill.style.left=`${signed?(value<0?50-width:50):0}%`;track.appendChild(fill);}
               button.title=snapshot?`${snapshot.start} → ${snapshot.end}`:this._t(pair.reason || 'unavailable');button.append(date,amount,status,track);
@@ -6555,6 +6668,21 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       controls.append(label,clear); container.appendChild(controls);
       const count = document.createElement('p'); count.className = 'muted device-search-count'; count.setAttribute('role','status'); count.setAttribute('aria-live','polite');
       count.textContent = `${this._t('Shown devices')}: ${this._filteredDevices(devices).length} / ${devices.length}`; container.appendChild(count);
+    }
+
+    _sourcesCompleteText(count) {
+      const n = Number(count), ones = n % 10, tens = n % 100;
+      if (!/^pl(?:[-_]|$)/i.test(languageOf(this._hass))) return n === 1 ? 'source complete' : 'sources complete';
+      return n === 1 ? 'źródło z pełną historią' : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? 'źródła z pełną historią' : 'źródeł z pełną historią';
+    }
+
+    _sourceHoursText(count) {
+      // 4.4.2: Polish plural (1 godzina, 2–4 godziny, 5+ godzin; fractions take godziny), English hour/hours.
+      const pl = /^pl(?:[-_]|$)/i.test(languageOf(this._hass)), n = Number(count);
+      if (!pl) return n === 1 ? 'source hour' : 'source hours';
+      if (!Number.isInteger(n)) return 'godziny źródeł';
+      const ones = n % 10, tens = n % 100;
+      return n === 1 ? 'godzina źródeł' : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? 'godziny źródeł' : 'godzin źródeł';
     }
 
     _coverageText(source) {
@@ -6625,7 +6753,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const list = document.createElement('div'); list.className = 'daily-list';
       const maximum = Math.max(0, ...days.map(day => day.recorded_value || 0));
       const energy = day => `${this._formatNumber(day.recorded_value, 2)} ${day.unit}`;
-      const coverage = day => `${this._t(day.status === 'ready' ? 'Complete history' : day.status === 'partial' ? 'Partial history' : 'No measurements')} · ${this._formatNumber(day.observed_source_hours, Number.isInteger(day.observed_source_hours) ? 0 : 2)} / ${this._formatNumber(day.expected_source_hours, Number.isInteger(day.expected_source_hours) ? 0 : 2)} ${this._t('source hours')}`;
+      const coverage = day => `${this._t(day.status === 'ready' ? 'Complete history' : day.status === 'partial' ? 'Partial history' : 'No measurements')} · ${this._formatNumber(day.observed_source_hours, Number.isInteger(day.observed_source_hours) ? 0 : 2)} / ${this._formatNumber(day.expected_source_hours, Number.isInteger(day.expected_source_hours) ? 0 : 2)} ${this._sourceHoursText(day.expected_source_hours)}`;
       for (const day of days.slice(this._dailyPage * 7, (this._dailyPage + 1) * 7)) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'action daily-day';
         button.dataset.dailyDay = day.start; button.dataset.availability = day.status; button.setAttribute('aria-pressed', String(day === selected));
@@ -6675,7 +6803,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       for (const source of state.cost_sources || []) {
         const row = document.createElement('p'); row.className = 'cost-source';
         const value = source.recorded_value == null ? source.value : source.recorded_value;
-        row.textContent = `${source.label || source.statistic_id}: ${this._formatNumber(value, 2)} ${source.unit || ''} · ${this._coverageText(source)}`;
+        row.textContent = typeof value === 'number' && Number.isFinite(value) ? `${source.label || source.statistic_id}: ${this._formatNumber(value, 2)} ${source.unit || ''} · ${this._coverageText(source)}` : `${source.label || source.statistic_id} · ${this._coverageText(source)}`;
         if (source.coverage && source.coverage.first_sample) row.textContent += ` · ${this._formatPeriodDate(source.coverage.first_sample, state.period.time_zone)} – ${this._formatPeriodDate(source.coverage.last_sample, state.period.time_zone)}`;
         section.appendChild(row);
       }
@@ -6723,7 +6851,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       root.querySelector('.header').hidden=simple;
       root.getElementById('energyToolbar').hidden=simple||this._activeTab!=='energy'||this._analysisMode==='calendar';
       root.querySelector('[data-smart-access-settings]').hidden=simple||!this._canManageAccess();
-      this._syncSupport();
+      this._syncSupport();this._syncMissingEntityV442();
     }
 
     _syncHelpV53() {
@@ -6884,25 +7012,29 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         const ui=createFormatUi.forHass(this._hass),parts=[],kwh=number(energy),money=number(cost);
         if(ready&&kwh!==null)parts.push(`${ui.number(kwh,{minimumFractionDigits:1,maximumFractionDigits:1})} kWh`);
         if(ready&&money!==null&&typeof currency==='string'&&/^[A-Z]{3}$/.test(currency))parts.push(`${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${ui.reportMoney(money,currency)}`);
-        this._ownSummaryV44={value:parts.length?parts.join(' · '):['idle','loading'].includes(state.status)?t('Loading…','Wczytywanie…'):t('Unknown','Brak danych'),secondary:parts.length?periodText:'',state:parts.length?'ok':'idle'};
+        this._ownSummaryV44={value:parts.length?parts.join(' · '):['idle','loading'].includes(state.status)?t('Loading…','Wczytywanie…'):t('No data','Brak danych'),secondary:parts.length?periodText:'',state:parts.length?'ok':'idle'};
         container.replaceChildren();this._syncVariantChrome();this._renderButtonV44();return;
       }
       const status=document.createElement('p');status.className='smart-simple-status';status.setAttribute('role','status');
       status.textContent=ready?periodText:['idle','loading'].includes(state.status)?t('Loading report…','Wczytywanie raportu…'):t('Report data unavailable','Dane raportu niedostępne');section.append(status);
       const primary=document.createElement('strong');primary.dataset.smartImport='';primary.textContent=format(energy,'kWh');section.append(primary);
-      const costLine=document.createElement('span');costLine.dataset.smartCost='';costLine.textContent=`${calendar?t('Period cost','Koszt okresu'):this._t(state.cost?.method==='flat_rate_estimate'?'Estimated cost':'Actual cost')}: ${format(cost,currency)}`;
+      const costLine=document.createElement('span');costLine.dataset.smartCost='';costLine.textContent=number(cost)===null?this._t('Cost unavailable'):`${calendar?t('Period cost','Koszt okresu'):this._t(state.cost?.method==='flat_rate_estimate'?'Estimated cost':'Actual cost')}: ${format(cost,currency)}`;
       if(this._config.variant==='tile'){
         // 4.4.1: the tile is drawn by the shared layout module exactly like the button (Bubble Card button metrics).
         const brief=(v,unit)=>{const n=number(v);return n===null?'—':`${n!==0&&Math.abs(n)<0.01?this._formatReportChange(n).replace(/^\+/,''):this._formatNumber(n,2).replace(/([.,]\d*?[1-9])0+$|[.,]0+$/, '$1')}${unit?' '+unit:''}`;};
         let lead=brief(energy,'kWh'),rest=`${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${brief(cost,pl&&currency==='PLN'?'zł':currency)}`;
         let tone=ready&&(number(energy)!==null||number(cost)!==null)?'ok':'idle';
-        let tooltip=`${periodText}: ${format(energy,'kWh')} · ${format(cost,currency)}`;
+        let tooltip=`${periodText}: ${[format(energy,'kWh'),number(cost)===null?'':format(cost,currency)].filter(Boolean).join(' · ')}`;
         // When the own reading has no total, show today's HA Tools Email energy, as the button does.
         const index=smartEnergyEntitiesV44(this._hass),line=number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
         this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
         if(line&&line.state!=='idle'&&line.kwhText){lead=line.kwhText;rest=line.costText;tone=line.state;tooltip=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;}
         // A narrow tile keeps only the kWh part; the cost is a separate part, so the text is never cut.
-        this._ownSummaryV44={value:rest?`${lead} · ${rest}`:lead,secondary:'',state:tone,tooltip};
+        // Without any value the tile says so, like the button, instead of "— · —".
+        const empty=lead==='—'&&/(^|\s)—$/.test(rest);
+        // 4.4.2: a missing cost is left out ("86,64 kWh", not "86,64 kWh · —").
+        const restShown=rest&&!/(^|\s)—$/.test(rest)?rest:'';
+        this._ownSummaryV44={value:empty?(['idle','loading'].includes(state.status)?t('Loading…','Wczytywanie…'):t('No data','Brak danych')):restShown?`${lead} · ${restShown}`:lead,secondary:'',state:tone,tooltip};
         container.replaceChildren();this._syncVariantChrome();this._renderButtonV44();return;
       }
       else{
@@ -6911,7 +7043,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
         if(line&&line.state!=='idle'&&(line.kwhText||line.costText)){
           status.textContent=this._t('Today');primary.textContent=line.kwhText||'—';
-          costLine.textContent=`${t("Today's cost",'Koszt dzisiaj')}: ${line.costText||'—'}`;
+          costLine.textContent=line.costText?`${t("Today's cost",'Koszt dzisiaj')}: ${line.costText}`:this._t('Cost unavailable');
           primary.title=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;
         }
         section.append(costLine);const delta=document.createElement('p');delta.dataset.smartComparison='';
@@ -6922,13 +7054,25 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         moneyDelta.textContent=costComparison?`${costComparison.total?t('Period cost','Koszt okresu'):t('Usage cost','Koszt zużycia')} ${costBaseline}: ${this._formatReportChange(number(costComparison.delta))} ${costComparison.currency}${number(costComparison.percent)===null?'':` (${this._formatReportChange(number(costComparison.percent))}%)`}${costComparison.scope==='common_measurements'?t(' · common measurements',' · wspólne pomiary'):''}`:`${t('Cost','Koszt')} ${costBaseline}: ${t('no comparable data','brak porównywalnych danych')}`;
         section.append(moneyDelta);
         const list=document.createElement('ul');list.setAttribute('aria-label',t('Largest measured changes','Największe zmierzone zmiany'));
-        for(const row of changes.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name)).slice(0,3)){const li=document.createElement('li');li.dataset.smartChange='';const name=document.createElement('span');name.textContent=row.name;name.title=row.name;const value=document.createElement('span');value.textContent=`${this._formatReportChange(row.delta)} kWh`;li.append(name,value);list.append(li);}section.append(list);
+        // 4.4.2: only real changes, under a visible caption (a bare "Pralka 0 kWh" read as the device's usage).
+        const moved=changes.filter(row=>Math.abs(row.delta)>=1e-9);
+        for(const row of moved.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name)).slice(0,3)){const li=document.createElement('li');li.dataset.smartChange='';const name=document.createElement('span');name.textContent=row.name;name.title=row.name;const value=document.createElement('span');value.textContent=`${this._formatReportChange(row.delta)} kWh`;li.append(name,value);list.append(li);}
+        if(moved.length){const caption=document.createElement('p');caption.dataset.smartChangesCaption='';caption.textContent=t('Largest changes','Największe zmiany');section.append(caption,list);}
       }
       const open=document.createElement('button');open.type='button';open.className='action';open.dataset.smartOpen='';open.textContent=t('Open report','Otwórz raport');open.addEventListener('click',()=>this._openReportV53(open));section.append(open);
       // 4.4.0 options on the compact surface; defaults add no attributes.
       const layout=this._layoutV44||{},hide=[layout.show_icon===false&&'icon',layout.show_name===false&&'name',layout.show_state===false&&'state'].filter(Boolean).join(' ');
       if(hide)section.dataset.smartHide=hide;if(layout.accent==='theme')section.dataset.smartAccent='theme';
       container.replaceChildren(section);if(focused)open.focus({preventScroll:true});this._syncVariantChrome();
+    }
+
+    // The calendar needs HA Tools Email: say whether it is missing or only older, and how to get it.
+    _emailBackendText(analysis) {
+      const pl=String(languageOf(this._hass)).startsWith('pl'),installed=(this._hass?.config?.components||[]).includes('ha_tools_email');
+      const tail=analysis?(pl?' Samodzielne raporty pozostają dostępne.':' Your standalone reports remain available.'):(pl?' Wybrane statystyki pozostają dostępne.':' Selected statistics remain available.');
+      return (installed
+        ?(pl?'Zaktualizuj integrację HA Tools Email w HACS, aby korzystać z raportu kalendarzowego.':'Update the HA Tools Email integration in HACS to use the calendar report.')
+        :(pl?'Integracja HA Tools Email nie jest zainstalowana. Dodaje raport kalendarzowy według obszarów i urządzeń. Aby ją zainstalować, pobierz HA Tools Email w HACS, uruchom ponownie Home Assistant i dodaj ją w Ustawieniach → Urządzenia oraz usługi → Dodaj integrację.':'The HA Tools Email integration is not installed. It adds the calendar report by areas and devices. To install it, download HA Tools Email in HACS, restart Home Assistant and add it under Settings → Devices & services → Add integration.'))+tail;
     }
 
     _renderAnalysisEntry(container) {
@@ -6950,7 +7094,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         const note=document.createElement('p');note.className='muted';note.textContent=String(languageOf(this._hass)).startsWith('pl')?'Źródła: konfiguracja Energia HA. Dostęp i obliczenia potwierdza HA Tools Email. Wybrane ręcznie statystyki należą do osobnego raportu.':'Sources: HA Energy configuration. HA Tools Email authorizes access and calculates this report. Manually selected statistics belong to the separate report.';if(!this._simpleReport())container.append(note);
         const access=this._calendarAccess().state();
         if(access.status!=='ready'||access.analysis.visible!==true||access.analysis.read!==true){
-          this._calendarHost?.stop();if(this._simpleReport()){this._renderSimpleReport(container,{status:['idle','loading'].includes(access.status)?'loading':'unavailable'},true);return;}const pl=String(languageOf(this._hass)).startsWith('pl');const p=document.createElement('p');p.setAttribute('role','status');p.textContent=access.status==='unsupported'?(pl?'Zainstaluj lub zaktualizuj HA Tools Email, aby użyć kalendarza. Wybrane statystyki pozostają dostępne.':'Install or update HA Tools Email to use the calendar. Selected statistics remain available.'):['idle','loading'].includes(access.status)?(pl?'Sprawdzanie dostępu do kalendarza…':'Checking calendar access…'):(pl?'Nie potwierdzono uprawnień do odczytu kalendarza. Sprawdź dostęp i ponów.':'Calendar read permission could not be confirmed. Check access and retry.');container.append(p);const retry=document.createElement('button');retry.type='button';retry.className='action';retry.textContent=pl?'Ponów':'Retry';retry.addEventListener('click',()=>this._calendarAccessGate.refresh());container.append(retry);return;
+          this._calendarHost?.stop();if(this._simpleReport()){this._renderSimpleReport(container,{status:['idle','loading'].includes(access.status)?'loading':'unavailable'},true);return;}const pl=String(languageOf(this._hass)).startsWith('pl');const p=document.createElement('p');p.setAttribute('role','status');p.textContent=access.status==='unsupported'?this._emailBackendText(false):['idle','loading'].includes(access.status)?(pl?'Sprawdzanie dostępu do kalendarza…':'Checking calendar access…'):(pl?'Nie potwierdzono uprawnień do odczytu kalendarza. Sprawdź dostęp i ponów.':'Calendar read permission could not be confirmed. Check access and retry.');container.append(p);const retry=document.createElement('button');retry.type='button';retry.className='action';retry.textContent=pl?'Ponów':'Retry';retry.addEventListener('click',()=>this._calendarAccessGate.refresh());container.append(retry);return;
         }
         const mount=document.createElement('section');mount.dataset.smartCalendar='';container.append(mount);
         this._calendarHost ||= createSmartAnalysisHostV53({card:this});this._calendarHost.mount(mount);return;
@@ -6968,7 +7112,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       this._renderComparisonToggle(container);
       if (state.status === 'loading' || state.status === 'idle') { container.appendChild(this._stateBlock('Loading recorder statistics…', 'This report uses recorded changes for the selected local-calendar period.', '', 'status')); return; }
       if (state.status === 'not_configured') {
-        const block = this._stateBlock('Configure Energy Dashboard or select explicit statistics.', 'Smart Reports does not discover sensors by substring and does not use live entity states.', '', 'status');
+        // 4.4.2: a household member cannot open Settings or the card editor, so they are asked to turn to an administrator.
+        const block = this._stateBlock(this._hass?.user?.is_admin === true ? 'Energy is not configured. Set it up in Settings → Dashboards → Energy, or choose statistics in the card editor.' : 'Energy is not configured. Ask an administrator to set it up.', 'Smart Reports does not discover sensors by substring and does not use live entity states.', '', 'status');
         for (const warningText of state.warnings || []) { const warning = document.createElement('p'); warning.className = 'warning'; warning.textContent = this._warningText(warningText); block.appendChild(warning); }
         // Energy configuration is an administrator page; household users get the explanation only.
         if (this._hass?.user?.is_admin === true) { const link = document.createElement('a'); link.className = 'fixed-link'; link.href = '/config/energy'; link.textContent = this._t('Open Energy configuration'); block.appendChild(link); }
@@ -6993,7 +7138,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         // Recorder windows end exclusively; midnight is not another measured day.
         range = dates.formatRange(start, end > start ? new Date(end.getTime() - 1) : end);
       }
-      context.textContent = `${range} · ${periodLabel} · ${complete}/${sources.length} ${this._t(sources.length === 1 ? 'source complete' : 'sources complete')}`;
+      context.textContent = `${range} · ${periodLabel} · ${complete}/${sources.length} ${this._sourcesCompleteText(sources.length)}`;
       context.dataset.periodStart = period.start || '';
       context.dataset.periodEnd = period.end || '';
       context.title = `${this._t('Exact recorder window')}: ${period.start || '—'} → ${period.end || '—'}`;
@@ -7094,6 +7239,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 
     _formatReportChange(value) {
       if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+      // 4.4.2: a difference below 1e-9 is floating-point noise of equal readings, not a measured change.
+      if (Math.abs(value) < 1e-9) value = 0;
       const magnitude = Math.abs(value), places = magnitude > 0 && magnitude < 0.01 ? 6 : 2;
       const format = new Intl.NumberFormat(languageOf(this._hass), { minimumFractionDigits: 0, maximumFractionDigits: places });
       const shown = format.format(magnitude);
@@ -7123,10 +7270,20 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (!date) return this._t('Never');
       const now = asDate(this._now()) || new Date();
       const difference = Math.max(0, now.getTime() - date.getTime());
-      if (difference < 60000) return this._t('now');
-      if (difference < 3600000) return `${Math.floor(difference / 60000)}m`;
-      if (difference < 86400000) return `${Math.floor(difference / 3600000)}h`;
-      return `${Math.floor(difference / 86400000)}${this._t('day_suffix')}`;
+      const pl = /^pl(?:[-_]|$)/i.test(languageOf(this._hass));
+      // 4.4.2: words, not "5m" / "3h" / "2 dn.": "5 min ago" / "5 min temu", "just now" / "przed chwilą".
+      if (difference < 60000) return pl ? 'przed chwilą' : 'just now';
+      if (difference < 3600000) { const n = Math.floor(difference / 60000); return pl ? `${n} min temu` : `${n} min ago`; }
+      if (difference < 86400000) { const n = Math.floor(difference / 3600000); return pl ? `${n} godz. temu` : `${n} h ago`; }
+      const n = Math.floor(difference / 86400000);
+      return pl ? `${n} ${n === 1 ? 'dzień' : 'dni'} temu` : `${n} ${n === 1 ? 'day' : 'days'} ago`;
+    }
+
+    _automationStateText(state) {
+      const pl = /^pl(?:[-_]|$)/i.test(languageOf(this._hass));
+      const labels = pl ? { on: 'włączona', off: 'wyłączona', unavailable: 'niedostępna', unknown: 'stan nieznany' }
+        : { on: 'enabled', off: 'disabled', unavailable: 'unavailable', unknown: 'state unknown' };
+      return labels[state] || labels.unknown;
     }
 
     _renderAutomations() {
@@ -7150,9 +7307,24 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       }).length;
       const summary = document.createElement('div'); summary.className = 'summary'; summary.append(this._metric('Total automations', String(automations.length)), this._metric('Active', String(active)), this._metric('Disabled', String(disabled)), this._metric('Triggered today', String(triggeredToday))); container.appendChild(summary);
       const heading = document.createElement('h3'); heading.className = 'section'; heading.textContent = this._t('Recent activity'); container.appendChild(heading); const list = document.createElement('div'); list.className = 'list';
-      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; name.textContent = automation.label; const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._t(automation.state)}`; row.append(name, status); list.appendChild(row); }
+      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; name.textContent = automation.label; const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._automationStateText(automation.state)}`; row.append(name, status); list.appendChild(row); }
       if (automations.length === 0) { const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = this._t('No automation entities are available.'); list.appendChild(empty); }
       container.appendChild(list);
+    }
+
+    // 4.4.2: percentages in the language's own format ("87,8%" in Polish, "87.8%" in English).
+    _formatPercent(ratio) {
+      try { return new Intl.NumberFormat(languageOf(this._hass), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ratio); } catch (_error) { return `${(ratio * 100).toFixed(1)}%`; }
+    }
+
+    // 4.4.2: domains by their Home Assistant name ("Czujnik", "Sensor") instead of the raw id ("sensor").
+    _domainName(domain) {
+      const fromHa = typeof this._hass?.localize === 'function' ? this._hass.localize(`component.${domain}.title`) : '';
+      if (typeof fromHa === 'string' && fromHa.trim() && fromHa !== `component.${domain}.title`) return fromHa;
+      const names = SMART_DOMAIN_NAMES[domain];
+      if (names) return /^pl(?:[-_]|$)/i.test(languageOf(this._hass)) ? names[1] : names[0];
+      const words = String(domain).replace(/_/g, ' ');
+      return words.charAt(0).toUpperCase() + words.slice(1);
     }
 
     _renderSystem() {
@@ -7163,14 +7335,14 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const heading = document.createElement('h3'); heading.textContent = this._t('System overview'); container.appendChild(heading); const summary = document.createElement('div'); summary.className = 'summary section';
       for (const [label, value] of [['Entities', entries.length], ['Unavailable', unavailable], ['Unknown', unknown], ['Domains', domains.size]]) summary.appendChild(this._metric(label, String(value)));
       container.appendChild(summary); const list = document.createElement('div'); list.className = 'list section';
-      for (const [domain, count] of [...domains.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))) { const row = document.createElement('div'); row.className = 'row'; const label = document.createElement('span'); label.textContent = domain; const value = document.createElement('span'); value.textContent = String(count); row.append(label, value); list.appendChild(row); }
-      container.appendChild(this._barChart([...domains.entries()].sort((a,b) => b[1] - a[1]).map(([label, value]) => ({ label, value, status: 'ready' })), 'Current entities by domain', ''));
+      for (const [domain, count] of [...domains.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))) { const row = document.createElement('div'); row.className = 'row'; const label = document.createElement('span'); label.textContent = this._domainName(domain); label.title = domain; const value = document.createElement('span'); value.textContent = String(count); row.append(label, value); list.appendChild(row); }
+      container.appendChild(this._barChart([...domains.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([domain, value]) => ({ label: this._domainName(domain), value, status: 'ready' })), 'Current entities by domain', ''));
       const snapshotNote = document.createElement('p'); snapshotNote.className = 'muted section'; snapshotNote.textContent = this._t('Current state snapshot, not historical energy.'); container.appendChild(snapshotNote);
       const healthHeading = document.createElement('h3'); healthHeading.className = 'section'; healthHeading.textContent = this._t('Health check'); container.appendChild(healthHeading);
       const health = document.createElement('div'); health.className = 'list'; const divisor = Math.max(entries.length, 1);
       for (const [labelText, valueText] of [
-        ['Entity availability', `${(((entries.length - unavailable) / divisor) * 100).toFixed(1)}%`],
-        ['Known states', `${(((entries.length - unknown) / divisor) * 100).toFixed(1)}%`],
+        ['Entity availability', this._formatPercent((entries.length - unavailable) / divisor)],
+        ['Known states', this._formatPercent((entries.length - unknown) / divisor)],
         ['Total entities', String(entries.length)],
         ['Unavailable', String(unavailable)],
         ['Unknown', String(unknown)],

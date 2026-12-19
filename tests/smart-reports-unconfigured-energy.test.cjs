@@ -16,7 +16,7 @@ for (const language of ['en', 'pl']) {
       assert.equal(card._energyViewState.cost.value, null);
       assert.equal(card._energyViewState.cost.reason, 'not_configured');
       assert.equal(card.shadowRoot.querySelector('a.fixed-link').getAttribute('href'), '/config/energy');
-      assert.match(card.shadowRoot.textContent, language === 'en' ? /Configure Energy Dashboard/ : /Skonfiguruj panel energii/);
+      assert.match(card.shadowRoot.textContent, language === 'en' ? /Energy is not configured\. Set it up in Settings → Dashboards → Energy/ : /Energia nie jest skonfigurowana\. Skonfiguruj ją w Ustawieniach → Panele → Energia/);
       assert.equal(card.shadowRoot.getElementById('content').querySelector('details'), null);
       assert.equal(card.shadowRoot.querySelector('.summary'), null);
       assert.equal(card.shadowRoot.getElementById('exportJsonBtn').disabled, true);

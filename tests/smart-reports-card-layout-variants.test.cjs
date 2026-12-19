@@ -101,7 +101,7 @@ test('the button summary matches Energy Optimizer 4.1.0 for the same entities',a
  }finally{w.close();}
 });
 
-test('without the entities the button shows the card own analysis, then Unknown when it has none',async()=>{
+test('without the entities the button shows the card own analysis, then No data when it has none',async()=>{
  const dom=loadRuntime(),w=dom.window;try{
   const {hass}=ownHass();const card=mount(w,{variant:'button',...explicitConfig({currency:'PLN',energy_price:2})},hass);card._now=()=>new Date('2026-08-30T12:00:00Z');
   await settle(card);await delay(20);
@@ -111,7 +111,7 @@ test('without the entities the button shows the card own analysis, then Unknown 
   assert.equal(root.querySelector('.hat-l-secondary').textContent,'7 days');
   assert.equal(root.querySelector('.hat-l').dataset.state,'ok');
   const none=mount(w,{variant:'button',show_energy:false},makeHass());await delay(20);
-  assert.equal(none.shadowRoot.querySelector('.hat-l-value').textContent,'Unknown');
+  assert.equal(none.shadowRoot.querySelector('.hat-l-value').textContent,'No data');
  }finally{w.close();}
 });
 
@@ -319,7 +319,7 @@ test('compact without its own total shows today from HA Tools Email in the same 
   assert.equal(section().querySelector('[data-smart-import]').textContent,'4,5 kWh','the same value as the button');
   assert.equal(section().querySelector('[data-smart-cost]').textContent,'Koszt dzisiaj: 4,94 zł');
   assert.match(section().querySelector('[data-smart-import]').title,/^Dzisiaj: 4,5 kWh · 4,94 zł · Taryfa cała doba.* · HA Tools Email$/);
-  assert.deepEqual([...section().children].map(node=>node.tagName.toLowerCase()+(node.dataset.smartImport!==undefined?'[import]':'')),['h2','p','strong[import]','span','p','p','ul','button'],'markup and order are unchanged');
+  assert.deepEqual([...section().children].map(node=>node.tagName.toLowerCase()+(node.dataset.smartImport!==undefined?'[import]':'')),['h2','p','strong[import]','span','p','p','button'],'markup and order are unchanged (4.4.2: no empty list of changes)');
   card.hass=household({opts:{kwh:'7.04',cost:'8.1'}});
   assert.equal(section().querySelector('[data-smart-import]').textContent,'7,0 kWh');assert.equal(section().querySelector('[data-smart-cost]').textContent,'Koszt dzisiaj: 8,10 zł');
   // The card's own total wins over the sensors.
