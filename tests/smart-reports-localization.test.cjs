@@ -40,7 +40,7 @@ for (const language of ['pl', 'pl-PL', 'en']) {
       assert.deepEqual(labelTexts(card), pl ? ['Wszystkie automatyzacje', 'Aktywne', 'Wyłączone', 'Uruchomione dzisiaj'] : ['Total automations', 'Active', 'Disabled', 'Triggered today']);
       assert.equal(card.shadowRoot.querySelector('.row-name').textContent, 'User Energy <img src=x>');
       assert.equal(card.shadowRoot.querySelector('img'), null);
-      assert.match(card.shadowRoot.getElementById('content').textContent, pl ? /Nigdy · wyłączona/ : /Never · off/);
+      assert.match(card.shadowRoot.getElementById('content').textContent, pl ? /Nigdy · wyłączona/ : /Never · disabled/);
       card._selectTab('system');
       assert.deepEqual(labelTexts(card), pl ? ['Encje', 'Niedostępne', 'Nieznane', 'Domeny'] : ['Entities', 'Unavailable', 'Unknown', 'Domains']);
       assert.match(card.shadowRoot.getElementById('content').textContent, pl ? /Przegląd systemu.*Stan systemu.*Dostępność encji/ : /System overview.*Health check.*Entity availability/);

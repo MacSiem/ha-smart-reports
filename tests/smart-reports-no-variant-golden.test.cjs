@@ -13,7 +13,17 @@ const {renderNoVariant}=require('./helpers/no-variant-render.cjs');
 const {SOURCE_PATH}=require('./helpers/smart-reports-harness.cjs');
 const {assertOnlyUnusedCssRemoved}=require('./helpers/css-diff.cjs');
 // 4.4.2 kit fixes: the only reviewed text change in the earlier layout (Energy not configured names the menu path).
-const TEXT=[['Configure Energy Dashboard or select explicit statistics.','Energy is not configured. Set it up in Settings → Dashboards → Energy, or choose statistics in the card editor.']];
+const TEXT=[['Configure Energy Dashboard or select explicit statistics.','Energy is not configured. Set it up in Settings → Dashboards → Energy, or choose statistics in the card editor.'],
+ // 4.4.2 statematrix fixes: the support line lines up with the report content instead of touching the card edge.
+ ['class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 0;','class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 16px 4px 20px;'],
+ // Polish plural of source hours: 2–4 and 22–24 take "godziny" (24 / 24 godziny źródeł).
+ ['24 / 24 godzin źródeł','24 / 24 godziny źródeł'],
+ // The legacy compact summary drops its empty list of changes (nothing is drawn either way).
+ ['<ul aria-label="Largest measured changes"></ul>',''],
+ // English status words instead of raw keys.
+ ['<span class="status-ready">ready</span>','<span class="status-ready">complete</span>'],
+ // Plain wording of the comparison checkbox.
+ ['<span>Compare previous local-calendar period</span>','<span>Compare with the previous period</span>'],['<span>Porównaj poprzedni okres kalendarza lokalnego</span>','<span>Porównaj z poprzednim okresem</span>'],['<ul aria-label="Największe zmierzone zmiany"></ul>','']];
 const kitText=html=>TEXT.reduce((out,[from,to])=>out.split(from).join(to),html);
 
 test('cards without variant render byte for byte as 4.4.0 (DOM, grid and card size); CSS lost only the listed dead rules',async()=>{

@@ -319,7 +319,7 @@ test('compact without its own total shows today from HA Tools Email in the same 
   assert.equal(section().querySelector('[data-smart-import]').textContent,'4,5 kWh','the same value as the button');
   assert.equal(section().querySelector('[data-smart-cost]').textContent,'Koszt dzisiaj: 4,94 zł');
   assert.match(section().querySelector('[data-smart-import]').title,/^Dzisiaj: 4,5 kWh · 4,94 zł · Taryfa cała doba.* · HA Tools Email$/);
-  assert.deepEqual([...section().children].map(node=>node.tagName.toLowerCase()+(node.dataset.smartImport!==undefined?'[import]':'')),['h2','p','strong[import]','span','p','p','ul','button'],'markup and order are unchanged');
+  assert.deepEqual([...section().children].map(node=>node.tagName.toLowerCase()+(node.dataset.smartImport!==undefined?'[import]':'')),['h2','p','strong[import]','span','p','p','button'],'markup and order are unchanged (4.4.2: no empty list of changes)');
   card.hass=household({opts:{kwh:'7.04',cost:'8.1'}});
   assert.equal(section().querySelector('[data-smart-import]').textContent,'7,0 kWh');assert.equal(section().querySelector('[data-smart-cost]').textContent,'Koszt dzisiaj: 8,10 zł');
   // The card's own total wins over the sensors.

@@ -1053,7 +1053,7 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
     "invalid_root_sources": "Niepoprawne źródła główne",
     "invalid_measurement": "Niepoprawny pomiar",
     "ambiguous_rules": "Niejednoznaczne reguły",
-    "Compare previous local-calendar period": "Porównaj poprzedni okres kalendarza lokalnego",
+    "Compare previous local-calendar period": "Porównaj z poprzednim okresem",
     "Previous period comparison": "Porównanie z poprzednim okresem",
     "Comparison details": "Szczegóły porównania",
     "Current period": "Bieżący okres",
@@ -1263,7 +1263,12 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
       nonexistent_local_cutoff: 'Local cutoff time does not exist', historical_flat_rate_unavailable: 'Confirmed historical flat rate unavailable',
       previous_zero: 'Previous value is zero; percentage unavailable', previous_nonpositive: 'Previous value is negative; percentage unavailable',
       nonfinite_delta: 'Change exceeds numeric range', unit_mismatch: 'Incompatible units',
-      incomplete_coverage: 'Incomplete coverage', partial_cost: 'Incomplete cost history', partial_energy: 'Incomplete energy history', missing_rate: 'Missing rate', currency_mismatch: 'Incompatible currency' })[text] || (text === 'day_suffix' ? 'd' : text);
+      incomplete_coverage: 'Incomplete coverage', partial_cost: 'Incomplete cost history', partial_energy: 'Incomplete energy history', missing_rate: 'Missing rate', currency_mismatch: 'Incompatible currency',
+      // 4.4.2: status keys read as words in English too ("146 / 146 h · complete", not "· ready").
+      ready: 'complete', no_data: 'no data', unsupported_unit: 'unsupported unit', missing_statistics: 'missing statistics', incomplete_period: 'incomplete period',
+      missing_metadata: 'missing metadata', incompatible_energy_metadata: 'incompatible energy metadata', incompatible_currency_metadata: 'incompatible currency metadata',
+      invalid_bucket: 'invalid interval', outside_requested_window: 'outside the selected range', missing_change: 'missing change data', invalid_relationship: 'invalid device relationship',
+      nested_parent_missing: 'parent device source missing', missing_currency: 'missing currency', energy_data_unavailable: 'energy data unavailable' })[text] || (text === 'day_suffix' ? 'd' : text);
   }
 
   function uniqueById(items) {
@@ -2334,7 +2339,9 @@ function createEnergyAnalysisViewV53({card, format} = {}) {
     const p=native.period_cost, complete=nativeComplete(snapshot), c=p.coverage;
     const label=complete?nativeCostLabel():p.status==='partial'?t('Partial cost recorded in HA','Niepełny koszt zapisany w HA'):t('HA recorded cost unavailable','Zapisany koszt HA niedostępny');
     const value=complete?nativeMoney(complete):p.status==='partial'?money(p.recorded_amount,p.currency):unknown();
-    const prices=native.current_prices.map(row=>[esc(row.source_id),esc(row.status==='ready'?money(row.price,row.currency)+'/kWh':unknown()),esc(dateTime(row.observed_at))]);
+    // Smart Reports 4.4.2: the entity's name, not its id ("HTK Grid import", not "sensor.htk_grid_import").
+    const sourceName=id=>{const name=card?._hass?.states?.[id]?.attributes?.friendly_name;return typeof name==='string'&&name.trim()?name:id;};
+    const prices=native.current_prices.map(row=>[esc(sourceName(row.source_id)),esc(row.status==='ready'?money(row.price,row.currency)+'/kWh':unknown()),esc(dateTime(row.observed_at))]);
     return `<section data-analysis-native-pricing><h4>${esc(label)}</h4><p><strong>${esc(value)}</strong>${p.status==='partial'?' · '+esc(t('Recorded subset only; full-period cost unavailable','Tylko zapisany podzbiór; koszt całego okresu niedostępny')):''}</p><p class="analysis-note">${esc(nativeDisclaimer())}</p>
       <details data-analysis-native-details><summary>${esc(t('Exact HA cost and source details','Dokładny koszt HA i źródło'))}</summary><p>${esc(label)}: ${esc(p.amount ?? p.recorded_amount ?? unknown())} ${esc(p.currency || '')}</p><p>${esc(t('Source hours measured / expected','Godziny źródeł zmierzone / oczekiwane'))}: ${esc(c.measured_source_hours)} / ${esc(c.expected_source_hours)}</p>${p.reason?`<p>${esc(p.reason)}</p>`:''}<ul>${native.provenance.map(row=>`<li>${esc(row.energy_source_id)} · ${esc(row.cost_statistic_id || unknown())}</li>`).join('')}</ul></details>
       ${prices.length?`<h4>${esc(t('Current prices · now','Bieżące ceny · teraz'))}</h4><p class="analysis-note">${esc(t('Observed now; not a price for the selected period. No historical cost is calculated from these prices.','Odczytane teraz; nie są cenami za wybrany okres. Nie obliczamy z nich kosztu historycznego.'))}</p>${table(t('Current prices · now','Bieżące ceny · teraz'),[t('Source','Źródło'),t('Price now','Cena teraz'),t('Observed at','Czas odczytu')],prices)}<details data-analysis-native-price-details><summary>${esc(t('Exact current price values','Dokładne wartości bieżących cen'))}</summary><ul>${native.current_prices.map(row=>`<li>${esc(row.source_id)}: ${esc(row.price ?? unknown())} ${esc(row.currency || '')}/kWh · ${esc(row.origin)} · ${esc(row.observed_at)}</li>`).join('')}</ul></details>`:''}</section>`;
@@ -2576,12 +2583,14 @@ function createEnergyAnalysisViewV53({card, format} = {}) {
     const none=t('No data: a matching breakdown for this selected period is unavailable.','Brak danych: rozbicie dla wybranego okresu jest niedostępne.');
     const title=`<h4>${esc(t('Energy by tariff zone','Energia według stref taryfy'))}</h4>`;
     const details=proof?zoneEntries(snapshot,snapshot.period_summary,{period:true}):null;
+    // Smart Reports 4.4.2: the list shows kWh to three places ("0,942 kWh", not "0,94200000000000724 kWh"); details keep the exact value.
+    const zoneKwh=value=>valid(value)?`${briefNumber(value,3,0)} kWh`:unknown();
     const rows=proof?.zones.map(zone=>{
       const ready=proof.status==='ready'&&zone.complete,label=zone.label&&zone.label!==zone.zone_id?zone.label:t('Unnamed tariff zone','Strefa taryfy bez nazwy');
-      return `<li data-analysis-period-zone style="border-inline-start:6px solid ${zoneColor(zone.version_id,zone.zone_id,snapshot)}"><strong>${esc(label)}</strong><span>${esc((ready?'':t('Recorded','Zarejestrowano')+': ')+quantity(ready?zone.kwh:zone.recorded_kwh))}</span><span>${esc(t('Usage cost','Koszt zużycia'))}: ${esc(money(ready?zone.usage_cost:null,proof.currency))}</span></li>`;
+      return `<li data-analysis-period-zone style="border-inline-start:6px solid ${zoneColor(zone.version_id,zone.zone_id,snapshot)}"><strong>${esc(label)}</strong><span>${esc((ready?'':t('Recorded','Zarejestrowano')+': ')+zoneKwh(ready?zone.kwh:zone.recorded_kwh))}</span><span>${esc(t('Usage cost','Koszt zużycia'))}: ${esc(money(ready?zone.usage_cost:null,proof.currency))}</span></li>`;
     }).join('')||'';
     const u=proof?.unattributed;
-    const unknownRow=u&&(u.recorded_kwh!==null||u.missing_seconds>0||u.reasons.length)?`<li data-analysis-period-unattributed><strong>${esc(t('Unattributed to a tariff zone','Bez przypisania do strefy taryfy'))}</strong><span>${esc(t('Recorded','Zarejestrowano'))}: ${esc(quantity(u.recorded_kwh))}</span></li>`:'';
+    const unknownRow=u&&(u.recorded_kwh!==null||u.missing_seconds>0||u.reasons.length)?`<li data-analysis-period-unattributed><strong>${esc(t('Unattributed to a tariff zone','Bez przypisania do strefy taryfy'))}</strong><span>${esc(t('Recorded','Zarejestrowano'))}: ${esc(zoneKwh(u.recorded_kwh))}</span></li>`:'';
     const note=proof?proof.status==='ready'?t('Entire selected period · usage costs exclude household fixed fees.','Cały wybrany okres · koszty zużycia nie obejmują opłat stałych gospodarstwa.'):proof.status==='unknown'?t('Tariff-zone assignment is unavailable. Recorded energy, if any, is shown separately.','Przypisanie do stref taryfy jest niedostępne. Zarejestrowaną energię, jeśli istnieje, pokazano osobno.'):proof.reason==='currency_or_basis_mismatch'?t('Recorded energy is shown. Costs cannot be combined across different currencies or price bases.','Pokazano zarejestrowaną energię. Nie można łączyć kosztów w różnych walutach lub podstawach cen.'):t('Partial breakdown · recorded energy and known amounts only.','Niepełne rozbicie · tylko zarejestrowana energia i znane kwoty.'):none;
     const shareDetail=share?`${t('Known cheap-zone energy','Znana energia w strefie taniej')}: ${quantity(share.known_cheap_kwh)} · ${t('Energy with known zone type','Energia ze znanym rodzajem strefy')}: ${quantity(share.classified_kwh)} · ${t('Full-period energy','Energia całego okresu')}: ${quantity(share.total_kwh)} · ${t('Full precision share','Udział z pełną precyzją')}: ${share.status==='ready'?ui.number(share.ratio,{style:'percent',maximumFractionDigits:100}):unknown()}`:t('Cheap-zone energy share is unavailable.','Udział energii w strefie taniej jest niedostępny.');
     const peakDetail=peak&&peak.kwh!==null?`${intervalText({from:peak.from,to:peak.to})} · ${quantity(peak.kwh)} · ${t('Hours tied at this value','Godziny z taką samą wartością')}: ${number(peak.tied_count)} · ${t('Measurement calendar','Kalendarz pomiarów')}: ${frame.timezone} · ${peak.reason==='measurement_timezone_unavailable'?t('Local measurement time is unavailable; absolute hour only.','Lokalny czas pomiaru jest niedostępny; znana jest tylko godzina bezwzględna.'):peak.local_start.slice(11,16)+' UTC'+peak.local_start.slice(-6)+' – '+peak.local_end.slice(11,16)+' UTC'+peak.local_end.slice(-6)}${peak.fold===1?' · '+t('Second occurrence of the local hour','Drugie wystąpienie lokalnej godziny'):''}${peak.status==='partial'||!snapshot.totals?.measurement_complete?' · '+t('Highest observed hour; the period is incomplete','Najwyższa zarejestrowana godzina; okres jest niepełny'):''}`:t('Highest hour is unavailable.','Najwyższa godzina jest niedostępna.');
@@ -4902,7 +4911,30 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
   const SMART_BUTTON_CSS = `:host([data-smart-size=button]),:host([data-smart-size=tile]){display:block;block-size:100%;min-inline-size:0;font-family:inherit}
 :host([data-smart-size=button]) ha-card.card,:host([data-smart-size=tile]) ha-card.card{display:none!important}
 [data-smart-button]{block-size:100%}
-@container (max-width:140px){.hat-l[data-variant=button] [data-smart-rest],.hat-l[data-variant=tile] [data-smart-rest]{display:none}}`;
+@container (max-width:140px){.hat-l[data-variant=button] [data-smart-rest],.hat-l[data-variant=tile] [data-smart-rest]{display:none}}
+@container (max-width:179px){.hat-l[data-variant=button] [data-smart-rest],.hat-l[data-variant=tile] [data-smart-rest]{display:none}}
+@container (max-width:239px){[data-smart-missing] .hat-l .hat-l-line .hat-l-value{display:none}[data-smart-missing] .hat-l[data-variant] .hat-l-line .hat-l-secondary{display:inline}[data-smart-missing] .hat-l .hat-l-line .hat-l-secondary::before{content:none}}`;
+
+  // 4.4.2: names of common domains when Home Assistant has not loaded their titles (English, Polish).
+  const SMART_DOMAIN_NAMES = {
+    sensor:['Sensor','Czujnik'], binary_sensor:['Binary sensor','Czujnik binarny'], automation:['Automation','Automatyzacja'],
+    script:['Script','Skrypt'], scene:['Scene','Scena'], light:['Light','Światło'], switch:['Switch','Przełącznik'],
+    person:['Person','Osoba'], zone:['Zone','Strefa'], sun:['Sun','Słońce'], weather:['Weather','Pogoda'],
+    update:['Update','Aktualizacja'], todo:['To-do list','Lista zadań'], tts:['Text-to-speech','Zamiana tekstu na mowę'],
+    conversation:['Conversation','Konwersacja'], event:['Event','Zdarzenie'], device_tracker:['Device tracker','Lokalizator urządzenia'],
+    climate:['Climate','Klimat'], cover:['Cover','Roleta'], fan:['Fan','Wentylator'], lock:['Lock','Zamek'],
+    media_player:['Media player','Odtwarzacz mediów'], camera:['Camera','Kamera'], button:['Button','Przycisk'],
+    number:['Number','Liczba'], select:['Select','Wybór'], input_boolean:['Toggle','Przełącznik pomocniczy'],
+    input_number:['Number helper','Pomocnik liczbowy'], input_select:['Dropdown','Lista rozwijana'], input_text:['Text helper','Pomocnik tekstowy'],
+    input_datetime:['Date and time helper','Pomocnik daty i czasu'], input_button:['Button helper','Pomocnik przycisku'],
+    timer:['Timer','Minutnik'], counter:['Counter','Licznik'], calendar:['Calendar','Kalendarz'], vacuum:['Vacuum','Odkurzacz'],
+    water_heater:['Water heater','Podgrzewacz wody'], alarm_control_panel:['Alarm panel','Panel alarmowy'], siren:['Siren','Syrena'],
+    remote:['Remote','Pilot'], text:['Text','Tekst'], date:['Date','Data'], time:['Time','Czas'], datetime:['Date and time','Data i czas'],
+    image:['Image','Obraz'], notify:['Notifications','Powiadomienia'], valve:['Valve','Zawór'], lawn_mower:['Lawn mower','Kosiarka'],
+    humidifier:['Humidifier','Nawilżacz'], schedule:['Schedule','Harmonogram'], stt:['Speech-to-text','Zamiana mowy na tekst'],
+    wake_word:['Wake word','Słowo aktywujące'], assist_satellite:['Assist satellite','Satelita Assist'], ai_task:['AI task','Zadanie AI'],
+    group:['Group','Grupa'], plant:['Plant','Roślina'], air_quality:['Air quality','Jakość powietrza'], event_entity:['Event','Zdarzenie'],
+  };
 
   class HASmartReports extends HTMLElement {
     constructor() {
@@ -5244,11 +5276,16 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       this._missingKeyV442 = JSON.stringify([missing, this._hass?.user?.is_admin === true, languageOf(this._hass)]);
       const notice = missing.length ? smartMissingTextV442(missing, this._hass) : null;
       if (notice) summary = {...(summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—'}), secondary:notice.short, state:'warn'};
+      // 4.4.2: below 240 px the module hides the second part of the line; a missing entity then shows its warning there
+      // instead of the value (half-width Sections cards), so the amber tint is never left unexplained.
+      mount.toggleAttribute('data-smart-missing', !!notice);
       let html = CARD_LAYOUT.renderSummary(layout, summary || {icon:'mdi:chart-box-outline', name:this._config.title, value:'—', state:'idle'}, smartEscapeV44);
       // The tile's period and source stay in the tooltip and the spoken description.
       if (tile) { const tip = notice ? notice.long : typeof this._ownSummaryV44?.tooltip === 'string' ? this._ownSummaryV44.tooltip : '';
         html = html.replace('data-hat-open ', `data-hat-open data-smart-open ${tip ? `title="${smartEscapeV44(tip)}" aria-description="${smartEscapeV44(tip)}" ` : ''}`); }
       else if (notice) html = html.replace('data-hat-open ', `data-hat-open title="${smartEscapeV44(notice.long)}" aria-description="${smartEscapeV44(notice.long)}" `);
+      // 4.4.2: the whole line in the tooltip when a narrow button shortens it ("0.9 kWh" of "0.9 kWh · 0.47 PLN").
+      else if (typeof summary?.value === 'string' && summary.value) html = html.replace('data-hat-open ', `data-hat-open title="${smartEscapeV44([summary.value, summary.secondary].filter(Boolean).join(' · '))}" `);
       // Like the tile, a button 140 px wide or less keeps only "5,5 kWh", never a cut "kWh · …"
       // (below 240 px the module already drops the secondary line); the spoken label stays whole.
       const value = typeof summary?.value === 'string' ? summary.value : '', cut = value.indexOf(' · ');
@@ -5334,7 +5371,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
             <div class="toolbar-actions"><button class="action" type="button" id="exportCsvBtn" disabled>${this._t("Export CSV")}</button><button class="action primary" type="button" id="exportJsonBtn" disabled>${this._t("Export JSON")}</button></div>
           </div>
           <main class="pane" id="content"></main>
-          <footer class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 0;background:none;border:0;box-shadow:none;min-height:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-direction:row;justify-content:flex-start;text-align:left"><a href="https://buymeacoffee.com/macsiem" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--secondary-text-color,#64748b);font-weight:400;text-decoration:underline">${this._t("Optional support for HA Tools")}</a><button type="button" class="support-dismiss" aria-label="${this._t("Dismiss support link")}" style="margin-left:auto;padding:2px 6px;min-height:0;line-height:1;border:0;background:none;color:var(--secondary-text-color,#64748b);cursor:pointer">×</button></footer>
+          <footer class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 16px 4px 20px;background:none;border:0;box-shadow:none;min-height:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-direction:row;justify-content:flex-start;text-align:left"><a href="https://buymeacoffee.com/macsiem" target="_blank" rel="noopener noreferrer" style="font-size:11px;color:var(--secondary-text-color,#64748b);font-weight:400;text-decoration:underline">${this._t("Optional support for HA Tools")}</a><button type="button" class="support-dismiss" aria-label="${this._t("Dismiss support link")}" style="margin-left:auto;padding:2px 6px;min-height:0;line-height:1;border:0;background:none;color:var(--secondary-text-color,#64748b);cursor:pointer">×</button></footer>
         </ha-card>`;
       this._scaffoldRendered = true;
       this.shadowRoot.querySelector('.support-dismiss').addEventListener('click', () => {
@@ -6455,7 +6492,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const label = document.createElement('label'); label.className = 'comparison-toggle section';
       const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = this._config.compare_previous_period === true;
       checkbox.dataset.comparePreviousPeriod = '';
-      const text = document.createElement('span'); text.textContent = this._t('Compare previous local-calendar period');
+      const text = document.createElement('span'); text.textContent = /^pl(?:[-_]|$)/i.test(languageOf(this._hass)) ? this._t('Compare previous local-calendar period') : 'Compare with the previous period';
       checkbox.addEventListener('change', () => {
         this._config = { ...this._config, compare_previous_period: checkbox.checked };
         this._comparisonSelectedDay = null; this._comparisonDataPage = 0; this._comparisonChartPage = 0;
@@ -6599,7 +6636,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
               button.dataset.availability=value===null?'gap':metric.status==='ready'?'ready':'partial';button.setAttribute('aria-pressed',String(selected?.index===day.index));
               const date=document.createElement('span');date.textContent=`${this._t(side==='current'?'Current period':'Previous period')} · ${snapshot?this._formatPeriodDate(snapshot.start,pair.current.period.time_zone):'—'}`;
               const amount=document.createElement('strong');amount.textContent=`${this._formatNumber(value,2)} ${metric?.unit || unit}`;
-              const status=document.createElement('small');status.textContent=`${this._t(metric?.status || 'no_data')} · ${this._formatNumber(metric?.observed_source_hours,2)}/${this._formatNumber(metric?.expected_source_hours,2)} ${this._t('source hours')}`;
+              const status=document.createElement('small');status.textContent=`${this._t(metric?.status || 'no_data')} · ${this._formatNumber(metric?.observed_source_hours,2)}/${this._formatNumber(metric?.expected_source_hours,2)} ${this._sourceHoursText(metric?.expected_source_hours)}`;
               const track=document.createElement('span');track.className=`comparison-track${signed?' signed':''}`;track.setAttribute('aria-hidden','true');
               if(typeof value==='number'&&Number.isFinite(value)){const fill=document.createElement('span');fill.className='comparison-fill';const width=scale?Math.min(signed?50:100,Math.abs(value)/scale*(signed?50:100)):0;fill.style.width=`${width}%`;fill.style.left=`${signed?(value<0?50-width:50):0}%`;track.appendChild(fill);}
               button.title=snapshot?`${snapshot.start} → ${snapshot.end}`:this._t(pair.reason || 'unavailable');button.append(date,amount,status,track);
@@ -6628,6 +6665,21 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       controls.append(label,clear); container.appendChild(controls);
       const count = document.createElement('p'); count.className = 'muted device-search-count'; count.setAttribute('role','status'); count.setAttribute('aria-live','polite');
       count.textContent = `${this._t('Shown devices')}: ${this._filteredDevices(devices).length} / ${devices.length}`; container.appendChild(count);
+    }
+
+    _sourcesCompleteText(count) {
+      const n = Number(count), ones = n % 10, tens = n % 100;
+      if (!/^pl(?:[-_]|$)/i.test(languageOf(this._hass))) return n === 1 ? 'source complete' : 'sources complete';
+      return n === 1 ? 'źródło z pełną historią' : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? 'źródła z pełną historią' : 'źródeł z pełną historią';
+    }
+
+    _sourceHoursText(count) {
+      // 4.4.2: Polish plural (1 godzina, 2–4 godziny, 5+ godzin; fractions take godziny), English hour/hours.
+      const pl = /^pl(?:[-_]|$)/i.test(languageOf(this._hass)), n = Number(count);
+      if (!pl) return n === 1 ? 'source hour' : 'source hours';
+      if (!Number.isInteger(n)) return 'godziny źródeł';
+      const ones = n % 10, tens = n % 100;
+      return n === 1 ? 'godzina źródeł' : ones >= 2 && ones <= 4 && (tens < 12 || tens > 14) ? 'godziny źródeł' : 'godzin źródeł';
     }
 
     _coverageText(source) {
@@ -6698,7 +6750,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const list = document.createElement('div'); list.className = 'daily-list';
       const maximum = Math.max(0, ...days.map(day => day.recorded_value || 0));
       const energy = day => `${this._formatNumber(day.recorded_value, 2)} ${day.unit}`;
-      const coverage = day => `${this._t(day.status === 'ready' ? 'Complete history' : day.status === 'partial' ? 'Partial history' : 'No measurements')} · ${this._formatNumber(day.observed_source_hours, Number.isInteger(day.observed_source_hours) ? 0 : 2)} / ${this._formatNumber(day.expected_source_hours, Number.isInteger(day.expected_source_hours) ? 0 : 2)} ${this._t('source hours')}`;
+      const coverage = day => `${this._t(day.status === 'ready' ? 'Complete history' : day.status === 'partial' ? 'Partial history' : 'No measurements')} · ${this._formatNumber(day.observed_source_hours, Number.isInteger(day.observed_source_hours) ? 0 : 2)} / ${this._formatNumber(day.expected_source_hours, Number.isInteger(day.expected_source_hours) ? 0 : 2)} ${this._sourceHoursText(day.expected_source_hours)}`;
       for (const day of days.slice(this._dailyPage * 7, (this._dailyPage + 1) * 7)) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'action daily-day';
         button.dataset.dailyDay = day.start; button.dataset.availability = day.status; button.setAttribute('aria-pressed', String(day === selected));
@@ -6748,7 +6800,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       for (const source of state.cost_sources || []) {
         const row = document.createElement('p'); row.className = 'cost-source';
         const value = source.recorded_value == null ? source.value : source.recorded_value;
-        row.textContent = `${source.label || source.statistic_id}: ${this._formatNumber(value, 2)} ${source.unit || ''} · ${this._coverageText(source)}`;
+        row.textContent = typeof value === 'number' && Number.isFinite(value) ? `${source.label || source.statistic_id}: ${this._formatNumber(value, 2)} ${source.unit || ''} · ${this._coverageText(source)}` : `${source.label || source.statistic_id} · ${this._coverageText(source)}`;
         if (source.coverage && source.coverage.first_sample) row.textContent += ` · ${this._formatPeriodDate(source.coverage.first_sample, state.period.time_zone)} – ${this._formatPeriodDate(source.coverage.last_sample, state.period.time_zone)}`;
         section.appendChild(row);
       }
@@ -6963,13 +7015,13 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const status=document.createElement('p');status.className='smart-simple-status';status.setAttribute('role','status');
       status.textContent=ready?periodText:['idle','loading'].includes(state.status)?t('Loading report…','Wczytywanie raportu…'):t('Report data unavailable','Dane raportu niedostępne');section.append(status);
       const primary=document.createElement('strong');primary.dataset.smartImport='';primary.textContent=format(energy,'kWh');section.append(primary);
-      const costLine=document.createElement('span');costLine.dataset.smartCost='';costLine.textContent=`${calendar?t('Period cost','Koszt okresu'):this._t(state.cost?.method==='flat_rate_estimate'?'Estimated cost':'Actual cost')}: ${format(cost,currency)}`;
+      const costLine=document.createElement('span');costLine.dataset.smartCost='';costLine.textContent=number(cost)===null?this._t('Cost unavailable'):`${calendar?t('Period cost','Koszt okresu'):this._t(state.cost?.method==='flat_rate_estimate'?'Estimated cost':'Actual cost')}: ${format(cost,currency)}`;
       if(this._config.variant==='tile'){
         // 4.4.1: the tile is drawn by the shared layout module exactly like the button (Bubble Card button metrics).
         const brief=(v,unit)=>{const n=number(v);return n===null?'—':`${n!==0&&Math.abs(n)<0.01?this._formatReportChange(n).replace(/^\+/,''):this._formatNumber(n,2).replace(/([.,]\d*?[1-9])0+$|[.,]0+$/, '$1')}${unit?' '+unit:''}`;};
         let lead=brief(energy,'kWh'),rest=`${!calendar&&state.cost?.method==='flat_rate_estimate'?'≈ ':''}${brief(cost,pl&&currency==='PLN'?'zł':currency)}`;
         let tone=ready&&(number(energy)!==null||number(cost)!==null)?'ok':'idle';
-        let tooltip=`${periodText}: ${format(energy,'kWh')} · ${format(cost,currency)}`;
+        let tooltip=`${periodText}: ${[format(energy,'kWh'),number(cost)===null?'':format(cost,currency)].filter(Boolean).join(' · ')}`;
         // When the own reading has no total, show today's HA Tools Email energy, as the button does.
         const index=smartEnergyEntitiesV44(this._hass),line=number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
         this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
@@ -6977,7 +7029,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         // A narrow tile keeps only the kWh part; the cost is a separate part, so the text is never cut.
         // Without any value the tile says so, like the button, instead of "— · —".
         const empty=lead==='—'&&/(^|\s)—$/.test(rest);
-        this._ownSummaryV44={value:empty?(['idle','loading'].includes(state.status)?t('Loading…','Wczytywanie…'):t('No data','Brak danych')):rest?`${lead} · ${rest}`:lead,secondary:'',state:tone,tooltip};
+        // 4.4.2: a missing cost is left out ("86,64 kWh", not "86,64 kWh · —").
+        const restShown=rest&&!/(^|\s)—$/.test(rest)?rest:'';
+        this._ownSummaryV44={value:empty?(['idle','loading'].includes(state.status)?t('Loading…','Wczytywanie…'):t('No data','Brak danych')):restShown?`${lead} · ${restShown}`:lead,secondary:'',state:tone,tooltip};
         container.replaceChildren();this._syncVariantChrome();this._renderButtonV44();return;
       }
       else{
@@ -6986,7 +7040,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
         if(line&&line.state!=='idle'&&(line.kwhText||line.costText)){
           status.textContent=this._t('Today');primary.textContent=line.kwhText||'—';
-          costLine.textContent=`${t("Today's cost",'Koszt dzisiaj')}: ${line.costText||'—'}`;
+          costLine.textContent=line.costText?`${t("Today's cost",'Koszt dzisiaj')}: ${line.costText}`:this._t('Cost unavailable');
           primary.title=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;
         }
         section.append(costLine);const delta=document.createElement('p');delta.dataset.smartComparison='';
@@ -6997,7 +7051,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         moneyDelta.textContent=costComparison?`${costComparison.total?t('Period cost','Koszt okresu'):t('Usage cost','Koszt zużycia')} ${costBaseline}: ${this._formatReportChange(number(costComparison.delta))} ${costComparison.currency}${number(costComparison.percent)===null?'':` (${this._formatReportChange(number(costComparison.percent))}%)`}${costComparison.scope==='common_measurements'?t(' · common measurements',' · wspólne pomiary'):''}`:`${t('Cost','Koszt')} ${costBaseline}: ${t('no comparable data','brak porównywalnych danych')}`;
         section.append(moneyDelta);
         const list=document.createElement('ul');list.setAttribute('aria-label',t('Largest measured changes','Największe zmierzone zmiany'));
-        for(const row of changes.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name)).slice(0,3)){const li=document.createElement('li');li.dataset.smartChange='';const name=document.createElement('span');name.textContent=row.name;name.title=row.name;const value=document.createElement('span');value.textContent=`${this._formatReportChange(row.delta)} kWh`;li.append(name,value);list.append(li);}section.append(list);
+        // 4.4.2: only real changes, under a visible caption (a bare "Pralka 0 kWh" read as the device's usage).
+        const moved=changes.filter(row=>Math.abs(row.delta)>=1e-9);
+        for(const row of moved.sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)||a.name.localeCompare(b.name)).slice(0,3)){const li=document.createElement('li');li.dataset.smartChange='';const name=document.createElement('span');name.textContent=row.name;name.title=row.name;const value=document.createElement('span');value.textContent=`${this._formatReportChange(row.delta)} kWh`;li.append(name,value);list.append(li);}
+        if(moved.length){const caption=document.createElement('p');caption.dataset.smartChangesCaption='';caption.textContent=t('Largest changes','Największe zmiany');section.append(caption,list);}
       }
       const open=document.createElement('button');open.type='button';open.className='action';open.dataset.smartOpen='';open.textContent=t('Open report','Otwórz raport');open.addEventListener('click',()=>this._openReportV53(open));section.append(open);
       // 4.4.0 options on the compact surface; defaults add no attributes.
@@ -7077,7 +7134,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         // Recorder windows end exclusively; midnight is not another measured day.
         range = dates.formatRange(start, end > start ? new Date(end.getTime() - 1) : end);
       }
-      context.textContent = `${range} · ${periodLabel} · ${complete}/${sources.length} ${this._t(sources.length === 1 ? 'source complete' : 'sources complete')}`;
+      context.textContent = `${range} · ${periodLabel} · ${complete}/${sources.length} ${this._sourcesCompleteText(sources.length)}`;
       context.dataset.periodStart = period.start || '';
       context.dataset.periodEnd = period.end || '';
       context.title = `${this._t('Exact recorder window')}: ${period.start || '—'} → ${period.end || '—'}`;
@@ -7178,6 +7235,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 
     _formatReportChange(value) {
       if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+      // 4.4.2: a difference below 1e-9 is floating-point noise of equal readings, not a measured change.
+      if (Math.abs(value) < 1e-9) value = 0;
       const magnitude = Math.abs(value), places = magnitude > 0 && magnitude < 0.01 ? 6 : 2;
       const format = new Intl.NumberFormat(languageOf(this._hass), { minimumFractionDigits: 0, maximumFractionDigits: places });
       const shown = format.format(magnitude);
@@ -7207,10 +7266,20 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (!date) return this._t('Never');
       const now = asDate(this._now()) || new Date();
       const difference = Math.max(0, now.getTime() - date.getTime());
-      if (difference < 60000) return this._t('now');
-      if (difference < 3600000) return `${Math.floor(difference / 60000)}m`;
-      if (difference < 86400000) return `${Math.floor(difference / 3600000)}h`;
-      return `${Math.floor(difference / 86400000)}${this._t('day_suffix')}`;
+      const pl = /^pl(?:[-_]|$)/i.test(languageOf(this._hass));
+      // 4.4.2: words, not "5m" / "3h" / "2 dn.": "5 min ago" / "5 min temu", "just now" / "przed chwilą".
+      if (difference < 60000) return pl ? 'przed chwilą' : 'just now';
+      if (difference < 3600000) { const n = Math.floor(difference / 60000); return pl ? `${n} min temu` : `${n} min ago`; }
+      if (difference < 86400000) { const n = Math.floor(difference / 3600000); return pl ? `${n} godz. temu` : `${n} h ago`; }
+      const n = Math.floor(difference / 86400000);
+      return pl ? `${n} ${n === 1 ? 'dzień' : 'dni'} temu` : `${n} ${n === 1 ? 'day' : 'days'} ago`;
+    }
+
+    _automationStateText(state) {
+      const pl = /^pl(?:[-_]|$)/i.test(languageOf(this._hass));
+      const labels = pl ? { on: 'włączona', off: 'wyłączona', unavailable: 'niedostępna', unknown: 'stan nieznany' }
+        : { on: 'enabled', off: 'disabled', unavailable: 'unavailable', unknown: 'state unknown' };
+      return labels[state] || labels.unknown;
     }
 
     _renderAutomations() {
@@ -7234,9 +7303,24 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       }).length;
       const summary = document.createElement('div'); summary.className = 'summary'; summary.append(this._metric('Total automations', String(automations.length)), this._metric('Active', String(active)), this._metric('Disabled', String(disabled)), this._metric('Triggered today', String(triggeredToday))); container.appendChild(summary);
       const heading = document.createElement('h3'); heading.className = 'section'; heading.textContent = this._t('Recent activity'); container.appendChild(heading); const list = document.createElement('div'); list.className = 'list';
-      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; name.textContent = automation.label; const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._t(automation.state)}`; row.append(name, status); list.appendChild(row); }
+      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; name.textContent = automation.label; const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._automationStateText(automation.state)}`; row.append(name, status); list.appendChild(row); }
       if (automations.length === 0) { const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = this._t('No automation entities are available.'); list.appendChild(empty); }
       container.appendChild(list);
+    }
+
+    // 4.4.2: percentages in the language's own format ("87,8%" in Polish, "87.8%" in English).
+    _formatPercent(ratio) {
+      try { return new Intl.NumberFormat(languageOf(this._hass), { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(ratio); } catch (_error) { return `${(ratio * 100).toFixed(1)}%`; }
+    }
+
+    // 4.4.2: domains by their Home Assistant name ("Czujnik", "Sensor") instead of the raw id ("sensor").
+    _domainName(domain) {
+      const fromHa = typeof this._hass?.localize === 'function' ? this._hass.localize(`component.${domain}.title`) : '';
+      if (typeof fromHa === 'string' && fromHa.trim() && fromHa !== `component.${domain}.title`) return fromHa;
+      const names = SMART_DOMAIN_NAMES[domain];
+      if (names) return /^pl(?:[-_]|$)/i.test(languageOf(this._hass)) ? names[1] : names[0];
+      const words = String(domain).replace(/_/g, ' ');
+      return words.charAt(0).toUpperCase() + words.slice(1);
     }
 
     _renderSystem() {
@@ -7247,14 +7331,14 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const heading = document.createElement('h3'); heading.textContent = this._t('System overview'); container.appendChild(heading); const summary = document.createElement('div'); summary.className = 'summary section';
       for (const [label, value] of [['Entities', entries.length], ['Unavailable', unavailable], ['Unknown', unknown], ['Domains', domains.size]]) summary.appendChild(this._metric(label, String(value)));
       container.appendChild(summary); const list = document.createElement('div'); list.className = 'list section';
-      for (const [domain, count] of [...domains.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))) { const row = document.createElement('div'); row.className = 'row'; const label = document.createElement('span'); label.textContent = domain; const value = document.createElement('span'); value.textContent = String(count); row.append(label, value); list.appendChild(row); }
-      container.appendChild(this._barChart([...domains.entries()].sort((a,b) => b[1] - a[1]).map(([label, value]) => ({ label, value, status: 'ready' })), 'Current entities by domain', ''));
+      for (const [domain, count] of [...domains.entries()].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))) { const row = document.createElement('div'); row.className = 'row'; const label = document.createElement('span'); label.textContent = this._domainName(domain); label.title = domain; const value = document.createElement('span'); value.textContent = String(count); row.append(label, value); list.appendChild(row); }
+      container.appendChild(this._barChart([...domains.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([domain, value]) => ({ label: this._domainName(domain), value, status: 'ready' })), 'Current entities by domain', ''));
       const snapshotNote = document.createElement('p'); snapshotNote.className = 'muted section'; snapshotNote.textContent = this._t('Current state snapshot, not historical energy.'); container.appendChild(snapshotNote);
       const healthHeading = document.createElement('h3'); healthHeading.className = 'section'; healthHeading.textContent = this._t('Health check'); container.appendChild(healthHeading);
       const health = document.createElement('div'); health.className = 'list'; const divisor = Math.max(entries.length, 1);
       for (const [labelText, valueText] of [
-        ['Entity availability', `${(((entries.length - unavailable) / divisor) * 100).toFixed(1)}%`],
-        ['Known states', `${(((entries.length - unknown) / divisor) * 100).toFixed(1)}%`],
+        ['Entity availability', this._formatPercent((entries.length - unavailable) / divisor)],
+        ['Known states', this._formatPercent((entries.length - unknown) / divisor)],
         ['Total entities', String(entries.length)],
         ['Unavailable', String(unavailable)],
         ['Unknown', String(unknown)],
