@@ -2,12 +2,13 @@
 
 All notable changes to **Smart Reports** are documented here.
 
-## 4.4.2 (2026-12-19)
+## 4.4.2 (2026-12-20)
 
 - A configured entity that no longer exists (`tap_entity`, or the entity of a `more-info` tap, hold or double tap, renamed or removed) is now named on the card in English or Polish with what to do: above the full report, as a line in Compact, and as the warning line of Button and Tile with the full text in the tooltip and the spoken description. Administrators are told to edit the card in the visual editor or correct the entity ID in YAML; household members to ask an administrator. It disappears as soon as the entity exists again.
 - Shared HA Tools card layout 1.0.4. One rule for every HA Tools card: a warning or error tints the Button and Tile background with the theme's warning or error colour (16 % over the card background, also with `appearance: flat`; `accent: theme` keeps it plain; themes can override it with `--ha-tools-warn-tint` / `--ha-tools-error-tint`). The Button's own, stronger 22 % tint is gone, so the colour is never applied twice. Text on the tint stays readable in light and dark themes.
 - The card file is smaller: styles of the Tile drawn before 4.4.1, which no longer match anything, are removed, and the file HACS installs is now minified from the readable source in `src/ha-smart-reports.js` (693 KB → 496 KB). Nothing you see changes; element names, options and messages stay the same.
 - Cards without a size (`variant`) look exactly as in 4.4.1.
+- Minimum Home Assistant is now **2024.4.1** (was 2024.1.0): the oldest version HACS 2 installs on, and the oldest one Smart Reports is now installed and checked on. 2024.1.0 could not be checked through HACS, so it is no longer claimed; nothing in the card was removed.
 
 **Fixed**
 

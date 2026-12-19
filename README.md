@@ -10,7 +10,7 @@ Smart Reports is a Lovelace card with three focused views:
 - automation status and recent activity from `automation.*` entities;
 - entity/domain health from the current Home Assistant state registry.
 
-[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1+-blue.svg?logo=homeassistant)](https://www.home-assistant.io/) [![Version](https://img.shields.io/github/v/release/MacSiem/ha-smart-reports)](https://github.com/MacSiem/ha-smart-reports/releases) [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.4.1+-blue.svg?logo=homeassistant)](https://www.home-assistant.io/) [![Version](https://img.shields.io/github/v/release/MacSiem/ha-smart-reports)](https://github.com/MacSiem/ha-smart-reports/releases) [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 Part of the [HA Tools](https://github.com/MacSiem) ecosystem.
 
@@ -18,7 +18,7 @@ Part of the [HA Tools](https://github.com/MacSiem) ecosystem.
 
 | Product | HACS type | Use it for | Requires |
 |---|---|---|---|
-| [Smart Reports](https://github.com/MacSiem/ha-smart-reports) | Dashboard | Automations, system health and a simple energy and cost report from Recorder statistics | Home Assistant 2024.1+; optional calendar and shared tariffs use HA Tools Email |
+| [Smart Reports](https://github.com/MacSiem/ha-smart-reports) | Dashboard | Automations, system health and a simple energy and cost report from Recorder statistics | Home Assistant 2024.4.1+; optional calendar and shared tariffs use HA Tools Email |
 | [Energy Optimizer](https://github.com/MacSiem/ha-energy-optimizer) | Dashboard | Energy analysis: breakdown, tariffs, costs and reports; maintains the Energy Email card | HA Tools Email 2.4+ |
 | [HA Tools — Email & Reports](https://github.com/MacSiem/ha-tools-email-reports) | Dashboard | Log-digest email card; also bundles a copy of the Smart Reports card | HA Tools Email to send mail |
 | [HA Tools Email](https://github.com/MacSiem/ha-tools-email-integration) | Integration | Backend: energy analysis data, shared tariffs, access checks, optional SMTP sending and schedules | Home Assistant 2024.7+ |
@@ -444,11 +444,11 @@ When upgrading, use the update offered by HACS and reload your browser to load t
 
 ### Compatibility
 
-Requires Home Assistant **2024.1.0** or newer. The minimum is qualified against the Core and frontend API contracts shipped with that version; existing live installation and UI checks used current Home Assistant, rather than a separate 2024.1.0 instance.
+Requires Home Assistant **2024.4.1** or newer. That is the oldest version HACS 2 installs on, and Smart Reports 4.4.2 is installed through HACS and checked on a fresh Home Assistant 2024.4.1 as well as on the current release. 2024.1.0 cannot be checked the same way, so it is no longer claimed.
 
-Dashboard source selection uses `energy/get_prefs`; explicit selection works from configured statistic IDs without Energy Dashboard discovery. Recorder reads use `recorder/get_statistics_metadata` and `recorder/statistics_during_period` with `period: hour` and `types: [change]`. All these commands and request fields exist in Core 2024.1.0. Older metadata uses `unit_of_measurement`; newer `statistics_unit_of_measurement` is optional. Unit class, source labels and nested-device relationships are used when present, with documented fallbacks otherwise.
+Dashboard source selection uses `energy/get_prefs`; explicit selection works from configured statistic IDs without Energy Dashboard discovery. Recorder reads use `recorder/get_statistics_metadata` and `recorder/statistics_during_period` with `period: hour` and `types: [change]`. All these commands and request fields exist in Core 2024.4.1. Older metadata uses `unit_of_measurement`; newer `statistics_unit_of_measurement` is optional. Unit class, source labels and nested-device relationships are used when present, with documented fallbacks otherwise.
 
-The optional `energy/info` lookup fills only missing generated-cost mappings. It also exists in Core 2024.1.0; unavailable mappings do not fabricate costs or replace explicit cost sources. Permission errors remain visible. Energy Dashboard and valid Recorder sum statistics determine data availability; the card's minimum does not guarantee complete retained history.
+The optional `energy/info` lookup fills only missing generated-cost mappings. It also exists in Core 2024.4.1; unavailable mappings do not fabricate costs or replace explicit cost sources. Permission errors remain visible. Energy Dashboard and valid Recorder sum statistics determine data availability; the card's minimum does not guarantee complete retained history.
 
 Automation and system views read the `hass.states` object supplied to Lovelace. Theme, locale, timezone, currency and administrator visibility use the frontend's custom-card contract. The editor uses standard DOM controls and the `config-changed` event. Charts use local DOM and CSS, with no chart library or CDN. Use a browser supported by your Home Assistant frontend.
 

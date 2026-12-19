@@ -8,7 +8,7 @@ Smart Reports 4.3 pokazuje energię i koszty z historii Home Assistant, stan aut
 2. Odśwież przeglądarkę, aby załadować nowy plik karty.
 3. W edycji dashboardu dodaj kartę **Smart Reports**. Domyślnym wariantem w selektorze jest **Skrót**.
 
-Podstawowa karta wymaga Home Assistant 2024.1.0 lub nowszego. Opcjonalny **Kalendarz · Energia HA** korzysta z HA Tools Email 2.4.2 lub nowszego; ten backend wymaga HA 2024.7.0. Sam backend raportów kalendarzowych nie wymaga skonfigurowania SMTP.
+Podstawowa karta wymaga Home Assistant 2024.4.1 lub nowszego (najstarsza wersja, na której instaluje się HACS 2; sprawdzona na świeżej instalacji). Opcjonalny **Kalendarz · Energia HA** korzysta z HA Tools Email 2.4.2 lub nowszego; ten backend wymaga HA 2024.7.0. Sam backend raportów kalendarzowych nie wymaga skonfigurowania SMTP.
 
 Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pamiętaj, że on także definiuje kartę Smart Reports. Email & Reports 4.10.3 zawiera Smart Reports 4.4.2 z tego repozytorium; wersje 4.9.6 i starsze zawierały starszą kopię z etykietą 4.3.0, różną od tego pliku. Przeglądarka korzysta z pierwszej załadowanej definicji. Zostaw jeden zasób dostarczający Smart Reports i odśwież przeglądarkę. Gdy inna definicja została załadowana wcześniej, ten plik jej nie zastępuje i zapisuje jedno ostrzeżenie w konsoli przeglądarki z obiema wersjami. Zachowaj dotychczasową konfigurację kart i historię Recorder.
 
@@ -16,7 +16,7 @@ Jeśli zainstalowany jest również pakiet **HA Tools — Email & Reports**, pam
 
 | Produkt | Typ w HACS | Do czego służy | Wymaga |
 |---|---|---|---|
-| [Smart Reports](https://github.com/MacSiem/ha-smart-reports) | Dashboard | Automatyzacje, stan systemu i prosty raport energii i kosztów ze statystyk Recordera | Home Assistant 2024.1+; opcjonalny kalendarz i wspólne taryfy korzystają z HA Tools Email |
+| [Smart Reports](https://github.com/MacSiem/ha-smart-reports) | Dashboard | Automatyzacje, stan systemu i prosty raport energii i kosztów ze statystyk Recordera | Home Assistant 2024.4.1+; opcjonalny kalendarz i wspólne taryfy korzystają z HA Tools Email |
 | [Energy Optimizer](https://github.com/MacSiem/ha-energy-optimizer) | Dashboard | Analiza energii: podział, taryfy, koszty i raporty; utrzymuje kartę Energy Email | HA Tools Email 2.4+ |
 | [HA Tools — Email & Reports](https://github.com/MacSiem/ha-tools-email-reports) | Dashboard | Karta e-mailowego zestawienia logów; zawiera też kopię karty Smart Reports | HA Tools Email do wysyłki poczty |
 | [HA Tools Email](https://github.com/MacSiem/ha-tools-email-integration) | Integracja | Backend: dane analizy energii, wspólne taryfy, kontrola dostępu, opcjonalna wysyłka SMTP i harmonogramy | Home Assistant 2024.7+ |
