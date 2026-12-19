@@ -3,11 +3,14 @@
   "version": "0.0.0-private",
   "private": true,
   "scripts": {
-    "test": "node --test tests/*.test.cjs && node .github/smoke.cjs",
+    "build": "node scripts/build-card.cjs --write",
+    "check:build": "node scripts/build-card.cjs",
+    "test": "node scripts/build-card.cjs && node --test tests/*.test.cjs && node .github/smoke.cjs",
     "screenshots:render": "node scripts/render-screenshots.mjs",
     "test:smoke": "node .github/smoke.cjs"
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "jsdom": "24.1.3"
   }
 }

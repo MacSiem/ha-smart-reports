@@ -9,28 +9,33 @@
 //   exactly these rules.
 // The 450 000 B goal is out of reach without minification: the vendored shared
 // modules, which must stay byte copies of their sources, alone are about 395 kB.
+// 4.4.2 (SR-2): the served card is now minified from src/ (about 496 kB).
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {loadRuntime,makeHass,explicitConfig,metadata,calendarSeries,delay}=require('./helpers/smart-reports-harness.cjs');
 const {assertOnlyUnusedCssRemoved,selectorMatches}=require('./helpers/css-diff.cjs');
 const removed=require('./fixtures/v442-removed-css.json');
-const SOURCE=fs.readFileSync(path.join(__dirname,'..','ha-smart-reports.js'),'utf8');
-// 4.4.2 kit fixes (first-run and Energy-not-configured messages in English and Polish) add about 3 kB;
-// the statematrix fixes (relative times, plurals, domain names, status words, narrow-surface rules) about 8 kB more.
-const SIZE_BUDGET=694000;
+const SOURCE=fs.readFileSync(path.join(__dirname,'..','src','ha-smart-reports.js'),'utf8');
+// 4.4.2 (SR-2): the served card is minified from src/ (scripts/build-card.cjs). The readable source
+// keeps a budget so growth stays visible in review; the served file has its own, lower budget.
+const SOURCE_BUDGET=696000, SERVED_BUDGET=500000, V8_GOAL=450000;
+const SERVED=fs.readFileSync(path.join(__dirname,'..','ha-smart-reports.js'));
 
-test('size: the card is within its budget; the vendored byte-copy blocks explain why 450 000 B needs minification',()=>{
+test('size: the served card is minified within its budget; the 450 000 B goal and why it is not reached',()=>{
  const bytes=Buffer.byteLength(SOURCE);
- assert.ok(bytes<=SIZE_BUDGET,`card is ${bytes} bytes`);
+ assert.ok(bytes<=SOURCE_BUDGET,`source is ${bytes} bytes`);
+ assert.ok(SERVED.length<=SERVED_BUDGET,`served card is ${SERVED.length} bytes`);
+ assert.ok(SERVED.length<bytes*0.75,`minification saves at least a quarter (${SERVED.length} of ${bytes})`);
+ // What is left after minification is mostly text the user reads (English and Polish strings,
+ // CSS); the V8 goal needs a structural change (S17-SIZE), not more minification.
  const lines=SOURCE.split('\n');let vendored=0,inside=false;
  for(const line of lines){
   if(/^\s*\/\/ (BEGIN (mirror|HA TOOLS|SMART)|HA_CARD_LAYOUT_START)/.test(line))inside=true;
   if(inside)vendored+=Buffer.byteLength(line)+1;
   if(/^\s*\/\/ (END (mirror|HA TOOLS|SMART)|HA_CARD_LAYOUT_END)/.test(line))inside=false;
  }
- const own=bytes-vendored;
  assert.ok(vendored>390000,`vendored ${vendored}`);
- assert.ok(450000-vendored<60000&&own>250000,`under 450 000 B only ${450000-vendored} B would be left for the card's own ${own} B`);
+ assert.ok(SERVED.length>V8_GOAL,'update the V8 note when the goal is reached');
 });
 
 test('static: nothing in the card renders what the removed rules select',()=>{

@@ -6,7 +6,7 @@ const {loadRuntime,makeHass,mountCard,delay,ROOT}=require('./helpers/smart-repor
 const {createFormatUi}=require('../shared/ha-tools-format.js');
 const {createCardLayoutV1}=require('../shared/ha-tools-card-layout.js');
 const read=file=>fs.readFileSync(path.join(ROOT,file),'utf8');
-const card=read('ha-smart-reports.js');
+const card=read('src/ha-smart-reports.js');
 
 test('K1: Button, Tile and Compact say "No data", never a raw "Unknown"',async()=>{
  assert.doesNotMatch(card,/t\('Unknown','Brak danych'\)|pl \? 'Brak danych' : 'Unknown'/);

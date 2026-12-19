@@ -417,6 +417,11 @@ tokens or household history.
 |---|---|---|
 | ![Smart Reports light theme with synthetic Recorder data](docs/screenshots/card-report-light.png) | ![Smart Reports dark theme with synthetic Recorder data](docs/screenshots/card-report-dark.png) | ![Smart Reports narrow layout with synthetic Recorder data](docs/screenshots/card-report-narrow.png) |
 
+The installed `ha-smart-reports.js` is generated from the readable source
+[`src/ha-smart-reports.js`](src/ha-smart-reports.js) by `npm run build`
+(pinned esbuild, minified without renaming elements, options or messages);
+`npm test` fails when the two differ.
+
 [`docs/screenshots/manifest.json`](docs/screenshots/manifest.json) binds every
 image to the exact `ha-smart-reports.js` SHA-256, fixed clock, locale, timezone
 and observed browser identity. Each variant is rendered twice and must produce

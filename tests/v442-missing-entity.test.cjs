@@ -20,8 +20,8 @@ async function mount(config,opts){
  card.setConfig({type:'custom:ha-smart-reports',...explicitConfig({currency:'PLN',energy_price:1}),...config});w.document.body.append(card);card.hass=hass;await settle();
  return {w,card,hass,root:card.shadowRoot};
 }
-const EN_ADMIN='Entity not found: sensor.old_meter (tap_entity). It may have been renamed or removed. Edit this card and choose an existing entity in the visual editor, or correct the entity id in YAML.';
-const PL_HOUSE='Nie znaleziono encji: sensor.old_meter (tap_entity). Mogła zostać przemianowana lub usunięta. Poproś administratora o aktualizację tej karty.';
+const EN_ADMIN='Entity not found: sensor.old_meter (entity for details). It may have been renamed or removed. Edit this card and choose an existing entity in the visual editor, or correct the entity id in YAML.';
+const PL_HOUSE='Nie znaleziono encji: sensor.old_meter (encja do szczegółów). Mogła zostać przemianowana lub usunięta. Poproś administratora o aktualizację tej karty.';
 
 test('full report: the missing entity is named above the report with the administrator fix (EN), and goes when it is back',async()=>{
  const f=await mount({tap_target:'more-info',tap_entity:'sensor.old_meter'});try{
@@ -39,7 +39,7 @@ test('full report: household members are told to ask an administrator (PL); seve
   assert.equal(f.root.querySelector('[data-smart-missing-entity]').textContent,PL_HOUSE);
  }finally{f.w.close();}
  const g=await mount({tap_entity:'sensor.a',hold_action:{action:'more-info',entity:'light.b'},double_tap_action:{action:'more-info',entity:'sensor.a'}});try{
-  assert.match(g.root.querySelector('[data-smart-missing-entity]').textContent,/^Entities not found: sensor\.a \(tap_entity\), light\.b \(hold_action\.entity\)\. /);
+  assert.match(g.root.querySelector('[data-smart-missing-entity]').textContent,/^Entities not found: sensor\.a \(entity for details\), light\.b \(hold action\)\. They may have been renamed or removed\. /);
  }finally{g.w.close();}
 });
 
@@ -73,7 +73,7 @@ test('button fed by HA Tools Email sensors (no report scaffold) also names the m
  const f=await mount({variant:'button',hold_action:{action:'more-info',entity:'sensor.gone'}},{states:{...LIVE,...tools},extra:{entities:{'sensor.ha_tools_energy_today':{entity_id:'sensor.ha_tools_energy_today',platform:'ha_tools_email',translation_key:'energy_today'}}}});try{
   assert.equal(f.root.querySelector('.card'),null,'entity mode');
   assert.equal(f.root.querySelector('.hat-l').dataset.state,'warn');
-  assert.match(f.root.querySelector('[data-hat-open]').getAttribute('title'),/^Entity not found: sensor\.gone \(hold_action\.entity\)\./);
+  assert.match(f.root.querySelector('[data-hat-open]').getAttribute('title'),/^Entity not found: sensor\.gone \(hold action\)\./);
   assert.match(f.root.querySelector('.hat-l-value').textContent,/4,5 kWh|4\.5 kWh/);
  }finally{f.w.close();}
 });
@@ -86,4 +86,19 @@ test('existing entities, statistics-only cards and a hass without states show no
   }finally{f.w.close();}
  }
  const f=await mount({tap_entity:'sensor.x'},{states:{}});try{assert.equal(f.root.querySelector('[data-smart-missing-entity]'),null,'before HA sent states');}finally{f.w.close();}
+});
+
+// SR-3 (20.12): the notice names each field with the visual editor's label in the user's language,
+// never the YAML key, on every surface (full report, Compact, Tile and Button tooltip).
+test('the notice never shows a raw configuration key (tap_entity, hold_action.entity) in English or Polish',async()=>{
+ const raw=/tap_entity|tap_target|hold_action|double_tap_action/;
+ for(const language of ['en','pl'])for(const variant of [undefined,'compact','tile','button']){
+  const f=await mount({...(variant?{variant}:{}),tap_target:'more-info',tap_entity:'sensor.old_meter',hold_action:{action:'more-info',entity:'light.gone'}},{language,admin:language==='en'});try{
+   const note=f.root.querySelector('[data-smart-missing-entity]'),main=f.root.querySelector('[data-hat-open]');
+   const text=note?note.textContent:main.getAttribute('title');
+   assert.ok(text&&text.includes('sensor.old_meter')&&text.includes('light.gone'),`${language} ${variant}: ${text}`);
+   assert.doesNotMatch(text,raw,`${language} ${variant}`);
+   assert.match(text,language==='pl'?/\(encja do szczegółów\), light\.gone \(akcja przytrzymania\)/:/\(entity for details\), light\.gone \(hold action\)/);
+  }finally{f.w.close();}
+ }
 });

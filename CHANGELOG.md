@@ -6,7 +6,7 @@ All notable changes to **Smart Reports** are documented here.
 
 - A configured entity that no longer exists (`tap_entity`, or the entity of a `more-info` tap, hold or double tap, renamed or removed) is now named on the card in English or Polish with what to do: above the full report, as a line in Compact, and as the warning line of Button and Tile with the full text in the tooltip and the spoken description. Administrators are told to edit the card in the visual editor or correct the entity ID in YAML; household members to ask an administrator. It disappears as soon as the entity exists again.
 - Shared HA Tools card layout 1.0.4. One rule for every HA Tools card: a warning or error tints the Button and Tile background with the theme's warning or error colour (16 % over the card background, also with `appearance: flat`; `accent: theme` keeps it plain; themes can override it with `--ha-tools-warn-tint` / `--ha-tools-error-tint`). The Button's own, stronger 22 % tint is gone, so the colour is never applied twice. Text on the tint stays readable in light and dark themes.
-- The card file is smaller: styles of the Tile drawn before 4.4.1, which no longer match anything, are removed. Nothing you see changes.
+- The card file is smaller: styles of the Tile drawn before 4.4.1, which no longer match anything, are removed, and the file HACS installs is now minified from the readable source in `src/ha-smart-reports.js` (693 KB → 496 KB). Nothing you see changes; element names, options and messages stay the same.
 - Cards without a size (`variant`) look exactly as in 4.4.1.
 
 **Fixed**
@@ -26,6 +26,7 @@ All notable changes to **Smart Reports** are documented here.
 - On a Button or Tile narrower than 240 px (for example half a Sections row on a phone) the missing-entity warning (**Missing entity**, Polish **Brak encji**; the full text stays in the tooltip) replaces the value on the card instead of being hidden, so the amber colour is always explained. A Button 180 px wide or less shows only "0.9 kWh" instead of a cut "0.9 kWh · 0.47 …"; the whole line is in the tooltip.
 - Without Energy configured, a household member is asked to turn to an administrator instead of being sent to Settings or the card editor, which they cannot open; the Polish menu paths read "w Ustawieniach".
 - The support link lines up with the report instead of touching the card's edge.
+- The missing-entity notice names the field in your language instead of its YAML key: "sensor.old_meter (entity for details)" (Polish "(encja do szczegółów)"), "(hold action)", "(double tap action)", instead of "(tap_entity)" or "(hold_action.entity)". The wording comes from the shared card layout module 1.0.4, which also shows such a notice whole in Compact instead of cutting it with an ellipsis.
 - Calendar report: the tariff-zone list shows "0.942 kWh" instead of a raw "0.94200000000000724 kWh", and current prices name the entity instead of its id.
 
 ## 4.4.1 (2026-12-07)

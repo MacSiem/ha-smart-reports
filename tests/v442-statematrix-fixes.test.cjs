@@ -192,7 +192,7 @@ for(const [language,household,admin] of [
 
 test('the calendar analysis host asks a household member to turn to an administrator when Energy is missing',()=>{
  const fs=require('node:fs'),path=require('node:path');
- for(const file of ['shared/ha-smart-reports-analysis-host.js','ha-smart-reports.js']){
+ for(const file of ['shared/ha-smart-reports-analysis-host.js','src/ha-smart-reports.js']){
   const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   assert.match(source,/state\.error==='energy_not_configured'\?\(card\._hass\?\.user\?\.is_admin===true\?text\('Energy is not configured\. Set it up in Settings[^)]*\):text\('Energy is not configured\. Ask an administrator to set it up\.','Energia nie jest skonfigurowana\. Poproś administratora o jej skonfigurowanie\.'\)\)/,file);
   assert.doesNotMatch(source,/ w Ustawienia →/,file);

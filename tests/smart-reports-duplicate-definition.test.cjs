@@ -8,7 +8,8 @@ const { JSDOM } = require('jsdom');
 const { SOURCE_PATH } = require('./helpers/smart-reports-harness.cjs');
 
 const source = fs.readFileSync(SOURCE_PATH, 'utf8');
-const ownVersion = source.match(/const SMART_REPORTS_VERSION = '([^']+)'/)[1];
+// 4.4.2 (SR-2): the served card is minified; its version constant is read from the readable source.
+const ownVersion = fs.readFileSync(require('node:path').join(__dirname, '..', 'src', 'ha-smart-reports.js'), 'utf8').match(/const SMART_REPORTS_VERSION = '([^']+)'/)[1];
 
 function runtime(predefine) {
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost/lovelace/demo' });

@@ -12,7 +12,7 @@ const units = [
  ['SMART REPORTS EXPORT V3','shared/ha-smart-reports-export.js',s=>s.split('// Node tests use the canonical factory;')[0].trimEnd()],
  ['HA TOOLS EXPORT V3','shared/ha-tools-export.js',s=>s.replace('export function createExportDialog','function createExportDialog').trimEnd()],
 ];
-let card = fs.readFileSync(path.join(root,'ha-smart-reports.js'),'utf8');
+let card = fs.readFileSync(path.join(root,'src','ha-smart-reports.js'),'utf8');
 for(const [name,file,transform]of units) {
  const source=fs.readFileSync(path.join(root,file),'utf8'),digest=hash(source),runtime=transform(source);
  if(digest!==provenance.files[file].sourceSha256 || hash(runtime)!==provenance.files[file].runtimeSha256) throw new Error('Reviewed source/provenance drift: '+file);
@@ -43,7 +43,7 @@ for(const file of surface.files){
 }
 if((card.match(/function projectSmartReportV3\(/g)||[]).length!==1)throw new Error('Competing projection factories');
 if((card.match(/function createUiV3\(/g)||[]).length!==1 || (card.match(/function createExportDialog\(/g)||[]).length!==1)throw new Error('Competing factories');
-for(const file of ['ha-smart-reports.js']) {
+for(const file of ['src/ha-smart-reports.js']) {
  const target=path.join(root,file);
  if(process.argv.includes('--write'))fs.writeFileSync(target,card);
  else if(fs.readFileSync(target,'utf8')!==card)throw new Error('Standalone/served card drift: '+file);
