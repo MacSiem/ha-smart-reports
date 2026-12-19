@@ -17,6 +17,15 @@ All notable changes to **Smart Reports** are documented here.
 - Without HA Tools Email the calendar report and household access say the integration is not installed, what it adds and how to install it (HACS, restart, **Settings → Devices & services → Add integration**), instead of "Install or update" or "Update". The request to update appears only when an older HA Tools Email is installed.
 - Greyed **Save** and **Reload** in household access look unavailable, and **Close** in the report window uses the card's button style instead of the browser's.
 - A name that is cut off on a Button or Tile shows in full when you point at it. (The same change goes to the shared card layout module, ha-tools-shared 1.0.4.)
+- Automations show when each one last ran in words: "3 min ago", "5 h ago", "2 days ago", "just now" (Polish: "3 min temu", "5 godz. temu", "2 dni temu", "przed chwilą") instead of "3m", "5h" or "2 dn.", and its state as "enabled" or "disabled" instead of "on" or "off".
+- A missing cost is left out instead of shown as a dash: the Tile says "86.64 kWh" instead of "86.64 kWh · —", Compact says **Cost unavailable** instead of "Actual cost: —", and a cost source without data no longer reads "— PLN".
+- Equal periods compare as 0 instead of ">−0.000001 kWh". Compact lists only devices whose energy changed, under **Largest changes**; a device that did not change no longer reads like "Washing machine 0 kWh".
+- Polish plurals: "24 / 24 godziny źródeł", "2/2 źródła z pełną historią". Percentages use the language's decimal separator ("87,8%" in Polish).
+- System shows domain names ("Sensor", Polish "Czujnik") instead of ids such as "binary_sensor", using Home Assistant's own name when it has one.
+- English status words instead of raw keys ("146 / 146 h · complete", "no data" instead of "ready", "no_data"). The comparison checkbox reads **Compare with the previous period** (Polish: **Porównaj z poprzednim okresem**).
+- On a Button or Tile narrower than 240 px (for example half a Sections row on a phone) the missing-entity warning replaces the value on the card instead of being hidden, so the amber colour is always explained. A Button 180 px wide or less shows only "0.9 kWh" instead of a cut "0.9 kWh · 0.47 …"; the whole line is in the tooltip.
+- The support link lines up with the report instead of touching the card's edge.
+- Calendar report: the tariff-zone list shows "0.942 kWh" instead of a raw "0.94200000000000724 kWh", and current prices name the entity instead of its id.
 
 ## 4.4.1 (2026-12-07)
 
