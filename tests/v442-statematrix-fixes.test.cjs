@@ -170,3 +170,31 @@ test('a button 180 px wide or less keeps only the kWh part and has the whole lin
   assert.match(root.querySelector('[data-hat-open]').getAttribute('title'),/^0\.9 kWh · 0\.47 PLN/);
  }finally{w.close();}
 });
+
+// A household member cannot open Settings or the card editor: without Energy they are asked to turn
+// to an administrator, in the report and in the calendar analysis; an administrator keeps the menu path.
+for(const [language,household,admin] of [
+ ['en',/Energy is not configured\. Ask an administrator to set it up\./,/Set it up in Settings → Dashboards → Energy/],
+ ['pl',/Energia nie jest skonfigurowana\. Poproś administratora o jej skonfigurowanie\./,/Skonfiguruj ją w Ustawieniach → Panele → Energia/]])
+ test(`without Energy a household member is asked to turn to an administrator (${language})`,async()=>{
+  const hass=makeHass({errors:{'energy/get_prefs':{code:'not_found',message:'No prefs'}},info:{cost_sensors:{}}});
+  hass.language=language;hass.user={...hass.user,is_admin:false};
+  const {card,dom}=await mountCard({hass});
+  try{
+   assert.equal(card._energyViewState.status,'not_configured');
+   const text=card.shadowRoot.textContent;
+   assert.match(text,household);
+   assert.doesNotMatch(text,admin);
+   assert.doesNotMatch(text,/card editor|edytorze karty/);
+   assert.equal(card.shadowRoot.querySelector('a.fixed-link'),null);
+  }finally{card.remove();dom.window.close();}
+ });
+
+test('the calendar analysis host asks a household member to turn to an administrator when Energy is missing',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ for(const file of ['shared/ha-smart-reports-analysis-host.js','ha-smart-reports.js']){
+  const source=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  assert.match(source,/state\.error==='energy_not_configured'\?\(card\._hass\?\.user\?\.is_admin===true\?text\('Energy is not configured\. Set it up in Settings[^)]*\):text\('Energy is not configured\. Ask an administrator to set it up\.','Energia nie jest skonfigurowana\. Poproś administratora o jej skonfigurowanie\.'\)\)/,file);
+  assert.doesNotMatch(source,/ w Ustawienia →/,file);
+ }
+});

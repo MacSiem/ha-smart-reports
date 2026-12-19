@@ -28,7 +28,7 @@ test('K2: a 12-hour clock shows the hour like Home Assistant, a 24-hour clock ke
  assert.match(card,/const hour = hourCycle === 'h11' \|\| hourCycle === 'h12' \? 'numeric' : '2-digit';/);
 });
 
-for(const [language,expected] of [['en',/Energy is not configured\. Set it up in Settings → Dashboards → Energy/],['pl',/Energia nie jest skonfigurowana\. Skonfiguruj ją w Ustawienia → Panele → Energia/]])
+for(const [language,expected] of [['en',/Energy is not configured\. Set it up in Settings → Dashboards → Energy/],['pl',/Energia nie jest skonfigurowana\. Skonfiguruj ją w Ustawieniach → Panele → Energia/]])
  test(`K3: Energy integration not loaded (unknown_command) is "not configured" with the menu path, ${language}`,async()=>{
   const hass=makeHass({errors:{'energy/get_prefs':{code:'unknown_command',message:'Unknown command.'}},info:{cost_sensors:{}}});hass.language=language;
   const {card:el,dom}=await mountCard({hass});
@@ -44,7 +44,7 @@ test('K3: without HA Tools Email the calendar says it is not installed and how t
  try{
   for(const [language,components,expected,absent] of [
    ['en',[],/^The HA Tools Email integration is not installed\..*download HA Tools Email in HACS, restart Home Assistant and add it under Settings → Devices & services → Add integration\./,/^Update|Install or update/],
-   ['pl',[],/^Integracja HA Tools Email nie jest zainstalowana\..*Ustawienia → Urządzenia oraz usługi → Dodaj integrację\./,/^Zaktualizuj|Zainstaluj lub zaktualizuj/],
+   ['pl',[],/^Integracja HA Tools Email nie jest zainstalowana\..*w Ustawieniach → Urządzenia oraz usługi → Dodaj integrację\./,/^Zaktualizuj|Zainstaluj lub zaktualizuj/],
    ['en',['energy','ha_tools_email'],/^Update the HA Tools Email integration in HACS/,/not installed/]]){
    el._hass={...el._hass,language,config:{...el._hass.config,components}};
    for(const analysis of [true,false]){const text=el._emailBackendText(analysis);assert.match(text,expected);assert.doesNotMatch(text,absent);}
@@ -52,7 +52,7 @@ test('K3: without HA Tools Email the calendar says it is not installed and how t
  }finally{el.remove();dom.window.close();}
  const host=read('shared/ha-smart-reports-analysis-host.js'),access=read('shared/ha-tools-feature-access.js');
  assert.doesNotMatch(card+host,/Install or update HA Tools Email|Zainstaluj lub zaktualizuj HA Tools Email/);
- assert.match(host,/state\.error==='energy_not_configured'\?text\('Energy is not configured\. Set it up in Settings → Dashboards → Energy/);
+ assert.match(host,/state\.error==='energy_not_configured'\?\(card\._hass\?\.user\?\.is_admin===true\?text\('Energy is not configured\. Set it up in Settings → Dashboards → Energy/);
  assert.match(host,/energy_not_configured'&&card\._hass\?\.user\?\.is_admin===true\)\{const link=[^}]*'\/config\/energy'/);
  assert.match(access,/status==='unsupported'\)return \(card\._hass\?\.config\?\.components\|\|\[\]\)\.includes\('ha_tools_email'\)\?/);
  assert.match(access,/which is not installed\. Download HA Tools Email in HACS/);

@@ -18,8 +18,8 @@
       "localChanges": "Smart Reports 4.3.2: Calendar known readings, matched comparison, fixed-fee split and gap diagnostics, taken from the Email & Reports copy; the reviewed source now equals the shipped runtime block. Smart Reports 4.4.2: the tariff-zone list shows kWh to three places instead of a raw floating-point value, and current prices name the entity instead of its id."
     },
     "shared/ha-tools-feature-access.js": {
-      "sha256": "88d12c3adb37cdbb24262f53815fd24251d8b229642a1cd1add8237c212e1c56",
-      "localChanges": "Smart Reports 4.4.2: without HA Tools Email the message says it is not installed and how to install it instead of asking to update; disabled buttons look unavailable."
+      "sha256": "617a6744c6c505f6fc7cb4f962a16f42ef6bf76a3a394513bb692dc34b204864",
+      "localChanges": "Smart Reports 4.4.2: without HA Tools Email the message says it is not installed and how to install it instead of asking to update; disabled buttons look unavailable. The Polish instruction reads \"w Ustawieniach\" (grammatical case)."
     }
   }
 }
