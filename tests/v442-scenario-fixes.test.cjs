@@ -139,10 +139,9 @@ test('SR-8: without the HA Tools Email integration Settings says so and the cale
     card._activeTab = 'config'; card._renderAccessSettings();
     const section = card.shadowRoot.querySelector('[data-smart-access-view]');
     assert.ok(section, 'the settings view is shown');
-    assert.match(section.textContent, /HA Tools Email is not installed or is turned off\./);
-    assert.match(section.textContent, /turn it on under Settings/);
+    assert.match(section.textContent, /HA Tools Email is not responding or is turned off — turn it on under Settings → Devices & services\./);
     assert.equal(section.querySelector('[data-feature-access-v53]'), null, 'no empty access section');
-    assert.match(card._emailBackendText(false), /not installed\..*If it is installed but turned off, turn it on under Settings → Devices & services\./);
+    assert.match(card._emailBackendText(false), /not installed\./);
     hass.config.components = ['recorder', 'energy', 'ha_tools_email'];
     assert.equal(card._backendMissing(), false);
   } finally { card.remove(); dom.window.close(); }
@@ -182,5 +181,37 @@ test('SR-6: a household member whose calendar is denied still sees the energy of
     const newest = days.at(-1);
     assert.equal(newest.anomaly_hours, 1); assert.equal(newest.recorded_value, newest.expected_source_hours - 1);
     assert.doesNotMatch(card.shadowRoot.textContent, /No measurements/);
+  } finally { card.remove(); dom.window.close(); }
+});
+
+test('SR-8: a turned-off entry (component still listed, backend answers with its error codes) gives the backend message, a household denial keeps its own', async () => {
+  const off = code => { const hass = hassWith(() => 1, { deferred: {
+    'recorder/statistics_during_period': message => Promise.resolve({ 'sensor.grid_import': series(message, () => 1) }),
+    'ha_tools_email/feature_capabilities': () => Promise.reject({ code }),
+    'ha_tools_email/get_feature_access': () => Promise.reject({ code }),
+    'ha_tools_email/subscribe_analysis_updates': () => Promise.reject({ code }) } });
+    hass.config.components = ['recorder', 'energy', 'ha_tools_email'];
+    return hass; };
+  const wait = () => new Promise(resolve => setTimeout(resolve, 80));
+  for (const code of ['feature_access_read_failed', 'energy_analysis_unavailable', 'analysis_subscription_unavailable']) {
+    const hass = off(code); hass.user = { id: 'admin', name: 'Admin', is_admin: true, is_active: true };
+    const { card, dom } = await mountCard({ hass, config: explicitConfig() });
+    try {
+      assert.equal(card._backendMissing(), false);
+      card._activeTab = 'config'; card._renderAccessSettings(); await wait();
+      const section = card.shadowRoot.querySelector('[data-smart-access-view]');
+      assert.match(section.textContent, /not responding or is turned off — turn it on under Settings → Devices & services\./, code);
+      assert.equal(section.querySelector('[data-feature-access-v53]'), null, code + ': no form of defaults');
+      assert.ok(section.querySelector('button'), 'back button stays');
+      card._activeTab = 'energy'; card._renderAnalysisEntry(card.shadowRoot.getElementById('content')); await wait();
+      assert.match(card.shadowRoot.textContent, /not responding or is turned off/, code + ': calendar');
+    } finally { card.remove(); dom.window.close(); }
+  }
+  // a real denial keeps the permission wording and never the backend message
+  const hass = off('unauthorized'); hass.user = { id: 'household', name: 'Household', is_admin: false, is_active: true };
+  const { card, dom } = await mountCard({ hass, config: explicitConfig() });
+  try {
+    card._activeTab = 'energy'; card._renderAnalysisEntry(card.shadowRoot.getElementById('content')); await wait();
+    assert.doesNotMatch(card.shadowRoot.textContent, /not responding or is turned off/);
   } finally { card.remove(); dom.window.close(); }
 });
