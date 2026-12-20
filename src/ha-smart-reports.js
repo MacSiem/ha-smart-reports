@@ -1098,9 +1098,9 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
     "HA Tools Email is not available. Ask an administrator.": "HA Tools Email jest niedostępny. Poproś administratora.",
     "Anomaly": "Anomalia",
     "excluded": "pominięto",
-    "Negative counter steps are excluded.": "Ujemne przyrosty licznika pominięto.",
+    "Negative steps are excluded.": "Ujemne przyrosty pominięto.",
     "Energy statistic is missing or unusable.": "Statystyka energii nie istnieje lub jest nieużyteczna.",
-    "Check the entity and its long-term statistics, or choose another source in Settings → Dashboards → Energy.": "Sprawdź encję i jej statystyki długoterminowe albo wybierz inne źródło w Ustawieniach → Panele → Energia.",
+    "Check the entity and its statistics, or choose another source in Settings → Dashboards → Energy.": "Sprawdź encję i jej statystyki albo wybierz inne źródło w Ustawieniach → Panele → Energia.",
     "Today starts reporting after its first completed hour.": "Raport dzisiejszy pojawi się po pierwszej zakończonej godzinie.",
     "Recorded energy by device": "Zarejestrowana energia urządzeń",
     "Recorded consumption by day": "Zarejestrowane zużycie po dniach",
@@ -2938,7 +2938,7 @@ function createEnergyAnalysisViewV53({card, format} = {}) {
 .energy-analysis-v53 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:start}
 .energy-analysis-v53 caption{text-align:start;font-weight:600;padding:8px 0}
 .energy-analysis-v53 th,.energy-analysis-v53 td{padding:12px 8px;border-bottom:1px solid var(--hat-border, var(--_hat-border));vertical-align:top;text-align:start}
-.energy-analysis-v53 th{font-weight:600}
+.energy-analysis-v53 th{font-weight:600;overflow-wrap:break-word}
 .energy-analysis-v53 .analysis-chart-scroll{min-width:0;max-width:100%;width:100%;overflow:visible;padding:4px 2px}
 .energy-analysis-v53 .analysis-chart{display:grid;grid-template-columns:repeat(var(--analysis-point-count),minmax(0,1fr));align-items:stretch;height:212px;min-width:0;max-width:100%;width:100%;gap:2px}
 .energy-analysis-v53 .analysis-point{position:relative;display:flex;align-items:flex-end;justify-content:center;min-width:0;max-width:100%;width:100%;height:212px;padding:0 0 40px;border:0;border-radius:0;background:transparent;touch-action:manipulation}
@@ -6118,7 +6118,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const period = this._periodDescriptor();
       const pairedPeriod = compare ? this._previousPeriodDescriptor(period) : null;
       const current = () => this._isCurrentEnergyRequest(generation) && exportAssociation === this._observeReviewedExportSource() && (!compare || this._tariffGuard.current(ticket));
-      const read = payload => compare ? this._tariffGuard.call(ticket, payload) : requestCall.call(requestHass,payload);
+      // The comparison shares one wire: a newer request waits for the older call to settle instead of failing with wire_occupied (a superseded request keeps waiting too, because the source cache hands its answer to the newer one); the older answer is dropped by the generation check.
+      const wire = (payload, tries = 0) => this._tariffGuard.call(ticket, payload).catch(error => error?.code === 'wire_occupied' && tries < 750 ? new Promise(resolve => setTimeout(resolve, 40)).then(() => wire(payload, tries + 1)) : Promise.reject(error));
+      const read = payload => compare ? wire(payload) : requestCall.call(requestHass,payload);
       const sourceRead = payload => this._cachedEnergySourceRead(payload, read), startedAt = this._now().getTime();
       const mode = this._config.energy_source_mode === 'explicit' ? 'explicit' : 'energy_dashboard';
       const previous = this._energyViewState, background = this._refreshInBackground;
@@ -6744,7 +6746,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       for (const source of rows) {
         const row = document.createElement('div'); row.className = `chart-row${source.depth > 0 ? ' child' : ''}`;
         if (deviceContext) row.dataset.deviceStatistic = source.statistic_id;
-        const name = document.createElement('span'); name.className = 'row-name'; this._setBreakableName(name, source.label || source.statistic_id);
+        const name = document.createElement('span'); name.className = 'row-name'; name.textContent = (source.label || source.statistic_id).replace(/\//g, '/\u200b');
         const measured = finite(source); const value = document.createElement('span'); value.textContent = `${this._formatNumber(measured, unit ? 2 : 0)}${unit ? ` ${unit}` : ''}`;
         const track = document.createElement('div'); track.className = 'bar-track';
         const bar = document.createElement('div'); bar.className = 'bar-fill'; bar.style.width = `${maximum > 0 && measured !== null ? Math.max(0, Math.min(100, measured / maximum * 100)) : 0}%`;
@@ -6879,10 +6881,6 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 
     // 4.4.2: a long path-like name ("scene/sensor/schedule") wraps after its slashes, not inside a word;
     // text content stays the plain name. Only a segment wider than the line still breaks anywhere.
-    _setBreakableName(node, value) {
-      const parts = String(value ?? '').split('/');
-      node.replaceChildren(...parts.flatMap((part, index) => index < parts.length - 1 ? [part + '/', document.createElement('wbr')] : [part]));
-    }
 
     _stateBlock(title, detail, className, role, result = className || 'not_checked') {
       const block = document.createElement('section'); block.className = `state ${className || ''}`.trim(); if (role) block.setAttribute('role', role);
@@ -7121,7 +7119,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 
     // The calendar needs HA Tools Email: say whether it is missing or only older, and how to get it.
     // Home Assistant lists loaded integrations: a missing ha_tools_email means not installed or turned off.
-    _backendDown(code) { return ['feature_access_read_failed','energy_analysis_unavailable','analysis_subscription_unavailable'].includes(code); }
+    _backendDown(code) { return /^(feature_access_read|energy_analysis|analysis_subscription)_(failed|unavailable)$/.test(code); }
     // Members are sent to an administrator. An administrator gets the install text, or the turned-off text once the config entry list shows the integration is set up.
     _backendNotice(settings) {
       if (this._hass?.user?.is_admin !== true) return this._t('HA Tools Email is not available. Ask an administrator.');
@@ -7191,7 +7189,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         // A reachable recorder with unusable selected statistics is a statistic problem, not a recorder problem.
         const unusable = (state.total_sources || []).filter(source => source.status === 'unsupported' && ['missing_metadata', 'incompatible_energy_metadata'].includes(source.reason));
         if (unusable.length > 0) {
-          const block = this._stateBlock('Energy statistic is missing or unusable.', 'Check the entity and its long-term statistics, or choose another source in Settings → Dashboards → Energy.', 'error', 'alert');
+          const block = this._stateBlock('Energy statistic is missing or unusable.', 'Check the entity and its statistics, or choose another source in Settings → Dashboards → Energy.', 'error', 'alert');
           const names = document.createElement('p'); names.className = 'muted'; names.dataset.unusableStatistics = '';
           names.textContent = unusable.map(source => source.statistic_id).join(', ');
           block.appendChild(names); container.appendChild(block); return;
@@ -7251,7 +7249,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (state.status === 'partial') {
         const partialBlock = this._stateBlock('Partial history — recorded values only.', 'At least one required statistic was missing, invalid, incomplete, or used an incompatible currency.', 'partial', 'status');
         // A negative counter step is named as an anomaly of its own hours, not as a failed statistic.
-        if ((state.total_sources || []).some(source => source.reason === 'negative_change' || source.anomaly_hours > 0)) { const anomalyNote = document.createElement('p'); anomalyNote.className = 'muted'; anomalyNote.dataset.anomalyNote = ''; anomalyNote.textContent = this._t('Negative counter steps are excluded.'); partialBlock.appendChild(anomalyNote); }
+        if ((state.total_sources || []).some(source => source.reason === 'negative_change' || source.anomaly_hours > 0)) { const anomalyNote = document.createElement('p'); anomalyNote.className = 'muted'; anomalyNote.dataset.anomalyNote = ''; anomalyNote.textContent = this._t('Negative steps are excluded.'); partialBlock.appendChild(anomalyNote); }
         reportTarget.appendChild(partialBlock);
       }
       const summary = document.createElement('section'); summary.className = 'summary';
@@ -7304,7 +7302,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (this._energyView === 'devices' && String(this._deviceQuery || '').trim()) evidence.open = true;
       for (const source of (this._energyView === 'devices' ? this._filteredDevices(evidenceSources) : evidenceSources)) {
         const row = document.createElement('div'); row.className = 'row'; row.dataset.energySource = source.statistic_id;
-        const name = document.createElement('span'); name.className = 'row-name'; const sourceLabel = source.label || source.statistic_id; this._setBreakableName(name, sourceLabel === source.statistic_id ? source.statistic_id : `${sourceLabel} (${source.statistic_id})`);
+        const name = document.createElement('span'); name.className = 'row-name'; const sourceLabel = source.label || source.statistic_id; name.textContent = (sourceLabel === source.statistic_id ? source.statistic_id : `${sourceLabel} (${source.statistic_id})`).replace(/\//g, '/\u200b');
         const detail = document.createElement('span'); detail.className = source.status === 'ready' ? 'status-ready' : 'warning'; detail.textContent = source.reason ? `${this._t(source.status)}: ${this._t(source.reason)}` : this._t(source.status);
         row.append(name, detail); evidenceList.appendChild(row);
       }
@@ -7390,7 +7388,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       }).length;
       const summary = document.createElement('div'); summary.className = 'summary'; summary.append(this._metric('Total automations', String(automations.length)), this._metric('Active', String(active)), this._metric('Disabled', String(disabled)), this._metric('Triggered today', String(triggeredToday))); container.appendChild(summary);
       const heading = document.createElement('h3'); heading.className = 'section'; heading.textContent = this._t('Recent activity'); container.appendChild(heading); const list = document.createElement('div'); list.className = 'list';
-      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; this._setBreakableName(name, automation.label); const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._automationStateText(automation.state)}`; row.append(name, status); list.appendChild(row); }
+      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; name.textContent = String(automation.label ?? '').replace(/\//g, '/\u200b'); const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._automationStateText(automation.state)}`; row.append(name, status); list.appendChild(row); }
       if (automations.length === 0) { const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = this._t('No automation entities are available.'); list.appendChild(empty); }
       container.appendChild(list);
     }

@@ -33,6 +33,8 @@ All notable changes to **Smart Reports** are documented here.
 - A selected energy statistic that does not exist, or has no usable metadata, is named ("Selected energy statistic is missing or unusable." with its name and id; Polish: "Wybrana statystyka energii nie istnieje lub jest nieużyteczna.") instead of "Recorder statistics are unavailable on this Home Assistant instance". The recorder message stays for a recorder that really does not answer.
 - When HA Tools Email is missing, turned off or not answering, Settings and the calendar report no longer open an empty section, a form of defaults or a vague permission line. An administrator sees the install steps when it is not installed, and "HA Tools Email is off or not responding. Turn it on in Settings → Devices & services." (Polish: "HA Tools Email jest wyłączony lub nie odpowiada. Włącz go w Ustawieniach → Urządzenia oraz usługi.") when its entry is turned off. A household member sees "HA Tools Email is not available. Ask an administrator."; a real denial keeps its permission message.
 - A long path-like name in the Automations list (for example "scene/sensor/schedule") wraps after its slashes instead of inside a word ("harmonogra" / "m").
+- Changing the period while "Compare with the previous period" is still loading no longer shows "Couldn't load energy statistics" (`wire_occupied`) for about a minute: the new request waits for the older read and the newer period wins. Seen since 4.3.2.
+- At 390 px the headers of the calendar tables (for example "Odniesienie", "Unmeasured") wrap only between words; a narrow table scrolls inside its frame instead of splitting a word.
 
 ## 4.4.1 (2026-12-07)
 

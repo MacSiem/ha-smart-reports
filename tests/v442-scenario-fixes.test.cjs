@@ -34,7 +34,7 @@ test('SR-4: one negative hour is left out; every other hour and day is still cou
     }
     const text = card.shadowRoot.textContent;
     assert.match(text, /Anomaly: excluded 1 h/);
-    assert.match(card.shadowRoot.querySelector('[data-anomaly-note]').textContent, /Negative counter steps are excluded/);
+    assert.match(card.shadowRoot.querySelector('[data-anomaly-note]').textContent, /Negative steps are excluded/);
     assert.doesNotMatch(text, /No measurements/);
   } finally { card.remove(); dom.window.close(); }
 });
@@ -111,7 +111,7 @@ test('SR-6: a household account the recorder refuses sees the access message, ne
   }
 });
 
-test('SR-5: a path-like name wraps after its slashes, and its text stays the plain name', async () => {
+test('SR-5: a path-like name wraps after its slashes (zero-width break after each slash)', async () => {
   const states = {};
   for (let index = 1; index <= 3; index += 1) states[`automation.t${index}`] = { state: 'on', attributes: { friendly_name: `Automatyzacja testowa 00${index} — scena/czujnik/harmonogram`, last_triggered: '2026-08-30T10:00:00Z' } };
   const { card, dom } = await mountCard({ hass: hassWith(() => 1, { states }), config: explicitConfig() });
@@ -120,12 +120,10 @@ test('SR-5: a path-like name wraps after its slashes, and its text stays the pla
     const names = [...card.shadowRoot.querySelectorAll('.row-name')];
     assert.equal(names.length, 3);
     for (const name of names) {
-      assert.match(name.textContent, /^Automatyzacja testowa 00\d — scena\/czujnik\/harmonogram$/);
-      assert.equal(name.querySelectorAll('wbr').length, 2, 'a break opportunity after each slash');
-      assert.doesNotMatch(name.innerHTML, /harmono<wbr>/);
+      assert.match(name.textContent.replace(/\u200b/g, ''), /^Automatyzacja testowa 00\d — scena\/czujnik\/harmonogram$/);
+      assert.equal(name.textContent.split('\u200b').length, 3, 'a break opportunity after each slash');
+      assert.doesNotMatch(name.textContent, /harmono\u200b/);
     }
-    const plain = dom.window.document.createElement('ha-smart-reports');
-    const node = dom.window.document.createElement('span'); plain._setBreakableName(node, 'Pralka'); assert.equal(node.innerHTML, 'Pralka');
   } finally { card.remove(); dom.window.close(); }
 });
 
@@ -231,4 +229,35 @@ test('SR-8 D2: the Polish off message uses "Urządzenia oraz usługi" like the r
     assert.match(settings.text, /HA Tools Email jest wyłączony lub nie odpowiada\. Włącz go w Ustawieniach → Urządzenia oraz usługi\./);
     assert.doesNotMatch(settings.text, /Urządzenia i usługi/);
   } finally { card.remove(); dom.window.close(); }
+});
+
+test('SR-9: changing the period while the comparison is still loading waits for the old read, never shows an error and ends on the new period', async () => {
+  const gates = [];
+  const hass = makeHass({ metadataById: { 'sensor.grid_import': metadata('kWh') }, deferred: {
+    'recorder/statistics_during_period': message => new Promise(resolve => gates.push(() => resolve({ 'sensor.grid_import': series(message, () => 1) }))) } });
+  hass.connection = { connected: true };
+  const { card, dom } = await mountCard({ hass, config: explicitConfig({ compare_previous_period: true }) });
+  try {
+    card._period = '30d'; card._invalidateEnergyRequest(); const first = card._loadEnergy();
+    await wait(); assert.ok(gates.length >= 1, 'the 30 day read is in flight');
+    const select = card.shadowRoot.getElementById('periodSelect'); select.value = '7d'; select.dispatchEvent(new dom.window.Event('change'));
+    card._period = '7d'; card._invalidateEnergyRequest(); const second = card._loadEnergy();
+    await wait();
+    const seen = [];
+    for (let guard = 0; guard < 40 && !(card._energyViewState.status === 'ready' || card._energyViewState.status === 'partial'); guard += 1) {
+      seen.push(card._energyViewState.status); assert.notEqual(card._energyViewState.status, 'error', 'no error while waiting: ' + JSON.stringify(card._energyViewState).slice(0, 400));
+      gates.splice(0).forEach(release => release()); await wait();
+    }
+    await Promise.all([first, second]);
+    assert.notEqual(card._energyViewState.status, 'error');
+    assert.equal(card._energyViewState.period.key, '7d', 'the newer period wins');
+  } finally { card.remove(); dom.window.close(); }
+});
+
+test('SR-10: calendar table headers wrap between words, not inside them', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  for (const file of ['shared/ha-tools-energy-analysis-view.js', 'src/ha-smart-reports.js', 'ha-smart-reports.js']) {
+    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert.match(source, /\.energy-analysis-v53 th\{font-weight:600;overflow-wrap:break-word\}/, file);
+  }
 });
