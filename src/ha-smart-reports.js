@@ -6367,7 +6367,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if(this._backendMissing()){down();container.append(section);return;}
       const details=document.createElement('details');details.dataset.featureAccessV53='';const summary=document.createElement('summary');summary.textContent=this._t('Access to HA Tools features');details.append(summary);const body=document.createElement('div');body.dataset.featureAccessBody='';details.append(body);section.append(details);container.append(section);
       this._featureAccessV53 ||= createFeatureAccessV53({card:this,guard:this._featureWire()});this._featureAccessV53.mount(details);
-      this._hass.callWS({type:'ha_tools_email/feature_capabilities'}).catch(error=>{if(this._backendDown(error?.code)&&section.isConnected)down();});
+      Promise.resolve(this._hass.connection?.subscribeMessage?.(()=>{},{type:'ha_tools_email/subscribe_analysis_updates'})).then(stop=>typeof stop==='function'&&stop(),error=>{if(this._backendDown(error?.code)&&section.isConnected)down();});
     }
 
     _tariffController() {

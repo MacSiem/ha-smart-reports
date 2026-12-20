@@ -187,10 +187,9 @@ test('SR-6: a household member whose calendar is denied still sees the energy of
 test('SR-8: a turned-off entry (component still listed, backend answers with its error codes) gives the backend message, a household denial keeps its own', async () => {
   const off = code => { const hass = hassWith(() => 1, { deferred: {
     'recorder/statistics_during_period': message => Promise.resolve({ 'sensor.grid_import': series(message, () => 1) }),
-    'ha_tools_email/feature_capabilities': () => Promise.reject({ code }),
-    'ha_tools_email/get_feature_access': () => Promise.reject({ code }),
-    'ha_tools_email/subscribe_analysis_updates': () => Promise.reject({ code }) } });
+    'ha_tools_email/get_feature_access': () => Promise.reject({ code }) } });
     hass.config.components = ['recorder', 'energy', 'ha_tools_email'];
+    hass.connection = { ...(hass.connection || {}), subscribeMessage: () => Promise.reject({ code }) };
     return hass; };
   const wait = () => new Promise(resolve => setTimeout(resolve, 80));
   for (const code of ['feature_access_read_failed', 'energy_analysis_unavailable', 'analysis_subscription_unavailable']) {
