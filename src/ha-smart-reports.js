@@ -6364,7 +6364,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       container.replaceChildren();const section=document.createElement('section');section.dataset.smartAccessView='';section.dataset.language=language;
       const back=document.createElement('button');back.type='button';back.className='action';back.textContent=this._t('Back to reports');back.addEventListener('click',()=>{this._featureAccessV53?.stop();this._activeTab=this._availableTabs().includes(this._lastReportTab)?this._lastReportTab:this._availableTabs()[0]||null;this._tariffGuard?.observe();this._syncTabs();this._scheduleRefresh(true);});section.append(back);
       // 4.4.2: without the HA Tools Email integration (not installed, or turned off) there is nothing to load; say so instead of an empty section.
-      const down=()=>{this._featureAccessV53?.stop();section.replaceChildren(back,this._stateBlock(this._backendNotice(),'','error','alert'));};
+      const down=()=>{this._featureAccessV53?.stop();section.replaceChildren(back,this._stateBlock(this._backendNotice(true),'','error','alert'));};
       this._backendRepaint=()=>section.isConnected&&down();
       if(this._backendMissing()){down();container.append(section);return;}
       const details=document.createElement('details');details.dataset.featureAccessV53='';const summary=document.createElement('summary');summary.textContent=this._t('Access to HA Tools features');details.append(summary);const body=document.createElement('div');body.dataset.featureAccessBody='';details.append(body);section.append(details);container.append(section);
@@ -7123,11 +7123,11 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     // Home Assistant lists loaded integrations: a missing ha_tools_email means not installed or turned off.
     _backendDown(code) { return ['feature_access_read_failed','energy_analysis_unavailable','analysis_subscription_unavailable'].includes(code); }
     // Members are sent to an administrator. An administrator gets the install text, or the turned-off text once the config entry list shows the integration is set up.
-    _backendNotice() {
+    _backendNotice(settings) {
       if (this._hass?.user?.is_admin !== true) return this._t('HA Tools Email is not available. Ask an administrator.');
       if (this._backendMissing() && this._backendEntry !== 'off') {
         this._backendEntry ??= (this._backendEntryOff(() => { this._backendRepaint?.(); this._scheduleRefresh(true); }), 'none');
-        return this._emailBackendText(false);
+        return this._emailBackendText(settings ? null : false);
       }
       return this._t('HA Tools Email is off or not responding. Turn it on in Settings → Devices & services.');
     }
@@ -7137,7 +7137,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 
     _emailBackendText(analysis) {
       const pl=String(languageOf(this._hass)).startsWith('pl'),installed=(this._hass?.config?.components||[]).includes('ha_tools_email');
-      const tail=analysis?(pl?' Samodzielne raporty pozostają dostępne.':' Your standalone reports remain available.'):(pl?' Wybrane statystyki pozostają dostępne.':' Selected statistics remain available.');
+      const tail=analysis===null?'':analysis?(pl?' Samodzielne raporty pozostają dostępne.':' Your standalone reports remain available.'):(pl?' Wybrane statystyki pozostają dostępne.':' Selected statistics remain available.');
       return (installed
         ?(pl?'Zaktualizuj integrację HA Tools Email w HACS, aby korzystać z raportu kalendarzowego.':'Update the HA Tools Email integration in HACS to use the calendar report.')
         :(pl?'Integracja HA Tools Email nie jest zainstalowana. Dodaje raport kalendarzowy według obszarów i urządzeń. Aby ją zainstalować, pobierz HA Tools Email w HACS, uruchom ponownie Home Assistant i dodaj ją w Ustawieniach → Urządzenia oraz usługi → Dodaj integrację.':'The HA Tools Email integration is not installed. It adds the calendar report by areas and devices. To install it, download HA Tools Email in HACS, restart Home Assistant and add it under Settings → Devices & services → Add integration.'))+tail;

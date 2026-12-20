@@ -188,8 +188,8 @@ test('SR-8: HA Tools Email not installed (administrator) says how to install it,
   const { card, dom } = await backendCase({ components: ['recorder', 'energy'], entries: [], admin: true });
   try {
     const settings = await settingsText(card);
-    assert.match(settings.text, INSTALL); assert.doesNotMatch(settings.text, OFF); assert.equal(settings.form, null);
-    assert.match(await calendarText(card), INSTALL);
+    assert.match(settings.text, INSTALL); assert.doesNotMatch(settings.text, OFF); assert.equal(settings.form, null); assert.doesNotMatch(settings.text, /Selected statistics remain available/, 'not in Settings');
+    assert.match(await calendarText(card), /not installed\..*Selected statistics remain available\./, 'the calendar keeps it');
   } finally { card.remove(); dom.window.close(); }
 });
 
