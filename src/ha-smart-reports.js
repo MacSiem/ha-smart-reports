@@ -1094,12 +1094,13 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
     "Devices": "Urządzenia",
     "Costs": "Koszty",
     "Partial history — recorded values only.": "Niepełna historia — tylko zarejestrowane wartości.",
-    "HA Tools Email is not responding or is turned off — turn it on under Settings → Devices & services.": "HA Tools Email nie odpowiada lub jest wyłączony — włącz go w Ustawieniach → Urządzenia i usługi.",
+    "HA Tools Email is off or not responding. Turn it on in Settings → Devices & services.": "HA Tools Email jest wyłączony lub nie odpowiada. Włącz go w Ustawieniach → Urządzenia oraz usługi.",
+    "HA Tools Email is not available. Ask an administrator.": "HA Tools Email jest niedostępny. Poproś administratora.",
     "Anomaly": "Anomalia",
     "excluded": "pominięto",
-    "Hours with a negative counter step are left out as anomalies.": "Godziny z ujemnym przyrostem licznika pominięto jako anomalie.",
-    "Selected energy statistic is missing or unusable.": "Wybrana statystyka energii nie istnieje lub jest nieużyteczna.",
-    "Check that the entity exists, records long-term statistics with a total in kWh, Wh or MWh, or choose another source in Settings → Dashboards → Energy.": "Sprawdź, czy encja istnieje i zapisuje statystyki długoterminowe z sumą w kWh, Wh lub MWh, albo wybierz inne źródło w Ustawieniach → Panele → Energia.",
+    "Negative counter steps are excluded.": "Ujemne przyrosty licznika pominięto.",
+    "Energy statistic is missing or unusable.": "Statystyka energii nie istnieje lub jest nieużyteczna.",
+    "Check the entity and its long-term statistics, or choose another source in Settings → Dashboards → Energy.": "Sprawdź encję i jej statystyki długoterminowe albo wybierz inne źródło w Ustawieniach → Panele → Energia.",
     "Today starts reporting after its first completed hour.": "Raport dzisiejszy pojawi się po pierwszej zakończonej godzinie.",
     "Recorded energy by device": "Zarejestrowana energia urządzeń",
     "Recorded consumption by day": "Zarejestrowane zużycie po dniach",
@@ -3399,7 +3400,7 @@ function createSmartAnalysisHostV53({card,initialSelection={}}) {
   for(const [key,en,pl]of [['overview','Summary','Podsumowanie'],['comparison','Comparison','Porównanie'],['rates','Rates and costs','Stawki i koszty']]){const b=root.ownerDocument.createElement('button');b.type='button';b.className='action';b.dataset.analysisAction='section';b.dataset.analysisValue=key;b.setAttribute('aria-pressed',String(section===key));b.textContent=text(en,pl);nav.append(b);}for(const format of ['csv','json']){let b=exportButtons.get(format);if(!b){b=root.ownerDocument.createElement('button');b.type='button';b.className='action';b.dataset.smartCalendarExport=format;b.addEventListener('click',()=>card._downloadExport(format));exportButtons.set(format,b);}b.disabled=state.status!=='ready';b.textContent=text('Export ','Eksport ')+format.toUpperCase();nav.append(b);}root.append(nav);
   const body=root.ownerDocument.createElement('div');
   if(state.status==='ready')body.innerHTML=view.markup(state.snapshot,{...selection,...options,section});
-  else{const p=root.ownerDocument.createElement('p');p.setAttribute('role','status');p.textContent=state.status==='error'?(state.error==='unknown_command'?card._emailBackendText(true):card._backendDown(state.error)?card._backendDownText():state.error==='energy_not_configured'?(card._hass?.user?.is_admin===true?text('Energy is not configured. Set it up in Settings → Dashboards → Energy and add your grid consumption.','Energia nie jest skonfigurowana. Skonfiguruj ją w Ustawieniach → Panele → Energia i dodaj zużycie z sieci.'):text('Energy is not configured. Ask an administrator to set it up.','Energia nie jest skonfigurowana. Poproś administratora o jej skonfigurowanie.')):text('Calendar analysis unavailable. Access or the server response could not be confirmed.','Analiza kalendarzowa niedostępna. Nie potwierdzono dostępu lub odpowiedzi serwera.')):text('Loading calendar analysis…','Ładowanie analizy kalendarzowej…');body.append(p);if(state.status==='error'&&state.error==='energy_not_configured'&&card._hass?.user?.is_admin===true){const link=root.ownerDocument.createElement('a');link.className='fixed-link';link.href='/config/energy';link.textContent=text('Open Energy configuration','Otwórz konfigurację energii');body.append(link);}if(state.status==='error'&&state.error==='energy_not_configured'){const details=root.ownerDocument.createElement('details'),summary=root.ownerDocument.createElement('summary'),note=root.ownerDocument.createElement('p');details.dataset.analysisDiagnostics='';summary.textContent=text('Data details','Szczegóły danych');note.textContent=text('No grid import meter is configured.','Nie skonfigurowano licznika importu z sieci.');details.append(summary,note);body.append(details);}}root.append(body);
+  else{const p=root.ownerDocument.createElement('p');p.setAttribute('role','status');p.textContent=state.status==='error'?(state.error==='unknown_command'?card._emailBackendText(true):card._backendDown(state.error)?card._backendNotice():state.error==='energy_not_configured'?(card._hass?.user?.is_admin===true?text('Energy is not configured. Set it up in Settings → Dashboards → Energy and add your grid consumption.','Energia nie jest skonfigurowana. Skonfiguruj ją w Ustawieniach → Panele → Energia i dodaj zużycie z sieci.'):text('Energy is not configured. Ask an administrator to set it up.','Energia nie jest skonfigurowana. Poproś administratora o jej skonfigurowanie.')):text('Calendar analysis unavailable. Access or the server response could not be confirmed.','Analiza kalendarzowa niedostępna. Nie potwierdzono dostępu lub odpowiedzi serwera.')):text('Loading calendar analysis…','Ładowanie analizy kalendarzowej…');body.append(p);if(state.status==='error'&&state.error==='energy_not_configured'&&card._hass?.user?.is_admin===true){const link=root.ownerDocument.createElement('a');link.className='fixed-link';link.href='/config/energy';link.textContent=text('Open Energy configuration','Otwórz konfigurację energii');body.append(link);}if(state.status==='error'&&state.error==='energy_not_configured'){const details=root.ownerDocument.createElement('details'),summary=root.ownerDocument.createElement('summary'),note=root.ownerDocument.createElement('p');details.dataset.analysisDiagnostics='';summary.textContent=text('Data details','Szczegóły danych');note.textContent=text('No grid import meter is configured.','Nie skonfigurowano licznika importu z sieci.');details.append(summary,note);body.append(details);}}root.append(body);
   const retry=root.ownerDocument.createElement('button');retry.type='button';retry.className='action';retry.dataset.analysisAction='retry';retry.textContent=text('Retry','Ponów');root.append(retry);
   const nextCalendar=root.querySelector('[data-analysis-calendar-options]');if(nextCalendar)nextCalendar.open=calendarOpen;
   if(saved){const next=[...root.querySelectorAll('[data-analysis-action]')].find(e=>e.dataset.analysisAction===saved.action&&e.dataset.analysisValue===saved.value);if(next){if(saved.draft!==null&&next.matches('input'))next.value=saved.draft;next.focus({preventScroll:true});}}
@@ -6363,11 +6364,12 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       container.replaceChildren();const section=document.createElement('section');section.dataset.smartAccessView='';section.dataset.language=language;
       const back=document.createElement('button');back.type='button';back.className='action';back.textContent=this._t('Back to reports');back.addEventListener('click',()=>{this._featureAccessV53?.stop();this._activeTab=this._availableTabs().includes(this._lastReportTab)?this._lastReportTab:this._availableTabs()[0]||null;this._tariffGuard?.observe();this._syncTabs();this._scheduleRefresh(true);});section.append(back);
       // 4.4.2: without the HA Tools Email integration (not installed, or turned off) there is nothing to load; say so instead of an empty section.
-      const down=()=>{this._featureAccessV53?.stop();section.replaceChildren(back,this._stateBlock(this._backendDownText(),'','error','alert'));};
+      const down=()=>{this._featureAccessV53?.stop();section.replaceChildren(back,this._stateBlock(this._backendNotice(),'','error','alert'));};
+      this._backendRepaint=()=>section.isConnected&&down();
       if(this._backendMissing()){down();container.append(section);return;}
       const details=document.createElement('details');details.dataset.featureAccessV53='';const summary=document.createElement('summary');summary.textContent=this._t('Access to HA Tools features');details.append(summary);const body=document.createElement('div');body.dataset.featureAccessBody='';details.append(body);section.append(details);container.append(section);
       this._featureAccessV53 ||= createFeatureAccessV53({card:this,guard:this._featureWire()});this._featureAccessV53.mount(details);
-      Promise.resolve(this._hass.connection?.subscribeMessage?.(()=>{},{type:'ha_tools_email/subscribe_analysis_updates'})).then(stop=>typeof stop==='function'&&stop(),error=>{if(this._backendDown(error?.code)&&section.isConnected)down();});
+      this._backendEntryOff(this._backendRepaint);
     }
 
     _tariffController() {
@@ -6878,10 +6880,8 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     // 4.4.2: a long path-like name ("scene/sensor/schedule") wraps after its slashes, not inside a word;
     // text content stays the plain name. Only a segment wider than the line still breaks anywhere.
     _setBreakableName(node, value) {
-      const text = String(value == null ? '' : value);
-      const parts = text.replace(/\//g, '/\u0000').split('\u0000');
-      node.replaceChildren();
-      parts.forEach((part, index) => { if (index > 0) node.appendChild(document.createElement('wbr')); node.appendChild(document.createTextNode(part)); });
+      const parts = String(value ?? '').split('/');
+      node.replaceChildren(...parts.flatMap((part, index) => index < parts.length - 1 ? [part + '/', document.createElement('wbr')] : [part]));
     }
 
     _stateBlock(title, detail, className, role, result = className || 'not_checked') {
@@ -7122,7 +7122,17 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     // The calendar needs HA Tools Email: say whether it is missing or only older, and how to get it.
     // Home Assistant lists loaded integrations: a missing ha_tools_email means not installed or turned off.
     _backendDown(code) { return ['feature_access_read_failed','energy_analysis_unavailable','analysis_subscription_unavailable'].includes(code); }
-    _backendDownText() { return this._t('HA Tools Email is not responding or is turned off — turn it on under Settings → Devices & services.'); }
+    // Members are sent to an administrator. An administrator gets the install text, or the turned-off text once the config entry list shows the integration is set up.
+    _backendNotice() {
+      if (this._hass?.user?.is_admin !== true) return this._t('HA Tools Email is not available. Ask an administrator.');
+      if (this._backendMissing() && this._backendEntry !== 'off') {
+        this._backendEntry ??= (this._backendEntryOff(() => { this._backendRepaint?.(); this._scheduleRefresh(true); }), 'none');
+        return this._emailBackendText(false);
+      }
+      return this._t('HA Tools Email is off or not responding. Turn it on in Settings → Devices & services.');
+    }
+    // An integration that is set up but not loaded is turned off, whatever Home Assistant lists as loaded.
+    _backendEntryOff(done) { return this._hass.callWS({ type: 'config_entries/get', domain: 'ha_tools_email' }).then(list => { if (list?.[0] && list[0].state !== 'loaded') { this._backendEntry = 'off'; done(); } }, () => {}); }
     _backendMissing() { const components = this._hass?.config?.components; return Array.isArray(components) && !components.includes('ha_tools_email'); }
 
     _emailBackendText(analysis) {
@@ -7152,7 +7162,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         const note=document.createElement('p');note.className='muted';note.textContent=String(languageOf(this._hass)).startsWith('pl')?'Źródła: konfiguracja Energia HA. Dostęp i obliczenia potwierdza HA Tools Email. Wybrane ręcznie statystyki należą do osobnego raportu.':'Sources: HA Energy configuration. HA Tools Email authorizes access and calculates this report. Manually selected statistics belong to the separate report.';if(!this._simpleReport())container.append(note);
         const access=this._calendarAccess().state();
         if(access.status!=='ready'||access.analysis.visible!==true||access.analysis.read!==true){
-          this._calendarHost?.stop();if(this._simpleReport()){this._renderSimpleReport(container,{status:['idle','loading'].includes(access.status)?'loading':'unavailable'},true);return;}const pl=String(languageOf(this._hass)).startsWith('pl');const p=document.createElement('p');p.setAttribute('role','status');p.textContent=access.status==='unsupported'?this._emailBackendText(false):access.status==='error'&&(this._backendMissing()||this._backendDown(access.code))?this._backendDownText():['idle','loading'].includes(access.status)?(pl?'Sprawdzanie dostępu do kalendarza…':'Checking calendar access…'):(pl?'Nie potwierdzono uprawnień do odczytu kalendarza. Sprawdź dostęp i ponów.':'Calendar read permission could not be confirmed. Check access and retry.');container.append(p);const retry=document.createElement('button');retry.type='button';retry.className='action';retry.textContent=pl?'Ponów':'Retry';retry.addEventListener('click',()=>this._calendarAccessGate.refresh());container.append(retry);return;
+          this._calendarHost?.stop();if(this._simpleReport()){this._renderSimpleReport(container,{status:['idle','loading'].includes(access.status)?'loading':'unavailable'},true);return;}const pl=String(languageOf(this._hass)).startsWith('pl');const p=document.createElement('p');p.setAttribute('role','status');p.textContent=access.status==='unsupported'?this._emailBackendText(false):access.status==='error'&&(this._backendMissing()||this._backendDown(access.code))?this._backendNotice():['idle','loading'].includes(access.status)?(pl?'Sprawdzanie dostępu do kalendarza…':'Checking calendar access…'):(pl?'Nie potwierdzono uprawnień do odczytu kalendarza. Sprawdź dostęp i ponów.':'Calendar read permission could not be confirmed. Check access and retry.');container.append(p);const retry=document.createElement('button');retry.type='button';retry.className='action';retry.textContent=pl?'Ponów':'Retry';retry.addEventListener('click',()=>this._calendarAccessGate.refresh());container.append(retry);return;
         }
         const mount=document.createElement('section');mount.dataset.smartCalendar='';container.append(mount);
         this._calendarHost ||= createSmartAnalysisHostV53({card:this});this._calendarHost.mount(mount);return;
@@ -7181,9 +7191,9 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         // A reachable recorder with unusable selected statistics is a statistic problem, not a recorder problem.
         const unusable = (state.total_sources || []).filter(source => source.status === 'unsupported' && ['missing_metadata', 'incompatible_energy_metadata'].includes(source.reason));
         if (unusable.length > 0) {
-          const block = this._stateBlock('Selected energy statistic is missing or unusable.', 'Check that the entity exists, records long-term statistics with a total in kWh, Wh or MWh, or choose another source in Settings → Dashboards → Energy.', 'error', 'alert');
+          const block = this._stateBlock('Energy statistic is missing or unusable.', 'Check the entity and its long-term statistics, or choose another source in Settings → Dashboards → Energy.', 'error', 'alert');
           const names = document.createElement('p'); names.className = 'muted'; names.dataset.unusableStatistics = '';
-          names.textContent = unusable.map(source => source.label && source.label !== source.statistic_id ? `${source.label} (${source.statistic_id})` : source.statistic_id).join(', ');
+          names.textContent = unusable.map(source => source.statistic_id).join(', ');
           block.appendChild(names); container.appendChild(block); return;
         }
         container.appendChild(this._stateBlock('Recorder statistics are unavailable on this Home Assistant instance.', 'Check recorder support and the selected statistic metadata.', 'error', 'alert')); return;
@@ -7241,7 +7251,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (state.status === 'partial') {
         const partialBlock = this._stateBlock('Partial history — recorded values only.', 'At least one required statistic was missing, invalid, incomplete, or used an incompatible currency.', 'partial', 'status');
         // A negative counter step is named as an anomaly of its own hours, not as a failed statistic.
-        if ((state.total_sources || []).some(source => source.reason === 'negative_change' || source.anomaly_hours > 0)) { const anomalyNote = document.createElement('p'); anomalyNote.className = 'muted'; anomalyNote.dataset.anomalyNote = ''; anomalyNote.textContent = this._t('Hours with a negative counter step are left out as anomalies.'); partialBlock.appendChild(anomalyNote); }
+        if ((state.total_sources || []).some(source => source.reason === 'negative_change' || source.anomaly_hours > 0)) { const anomalyNote = document.createElement('p'); anomalyNote.className = 'muted'; anomalyNote.dataset.anomalyNote = ''; anomalyNote.textContent = this._t('Negative counter steps are excluded.'); partialBlock.appendChild(anomalyNote); }
         reportTarget.appendChild(partialBlock);
       }
       const summary = document.createElement('section'); summary.className = 'summary';
@@ -7481,7 +7491,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           if (source.coverage) for (const [key, unit] of [['observed_hours', 'h'], ['expected_hours', 'h'], ['first_sample', 'UTC'], ['last_sample', 'UTC']]) rows.push([...base, 'energy', `${kind}_${key}`, source.statistic_id, source.label, source.coverage[key], unit, source.status, 'recorder_available_samples', source.included_in_stat, source.reason || '']);
         }
       }
-      for (const day of report.energy.daily || []) rows.push([...base, 'energy', 'recorded_day', '', `${day.start} / ${day.end}`, day.recorded_value, 'kWh', day.status, 'recorder_available_samples', '', `${day.observed_source_hours}/${day.expected_source_hours} source hours${day.anomaly_hours > 0 ? `; anomaly: ${day.anomaly_hours} h excluded` : ''}`]);
+      for (const day of report.energy.daily || []) rows.push([...base, 'energy', 'recorded_day', '', `${day.start} / ${day.end}`, day.recorded_value, 'kWh', day.status, 'recorder_available_samples', '', `${day.observed_source_hours}/${day.expected_source_hours} source hours`]);
       for (const device of report.energy.devices) rows.push([...base, 'energy', 'device', device.statistic_id, device.label, device.value, device.unit, device.status, device.provenance, device.included_in_stat, '']);
       if (report.comparison) {
         const pair = report.comparison;

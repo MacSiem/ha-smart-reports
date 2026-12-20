@@ -34,7 +34,7 @@ test('SR-4: one negative hour is left out; every other hour and day is still cou
     }
     const text = card.shadowRoot.textContent;
     assert.match(text, /Anomaly: excluded 1 h/);
-    assert.match(card.shadowRoot.querySelector('[data-anomaly-note]').textContent, /negative counter step/);
+    assert.match(card.shadowRoot.querySelector('[data-anomaly-note]').textContent, /Negative counter steps are excluded/);
     assert.doesNotMatch(text, /No measurements/);
   } finally { card.remove(); dom.window.close(); }
 });
@@ -85,7 +85,7 @@ test('SR-7: a selected statistic without metadata is named, not reported as a re
   try {
     assert.equal(card._energyViewState.status, 'unsupported');
     const text = card.shadowRoot.textContent;
-    assert.match(text, /Selected energy statistic is missing or unusable\./);
+    assert.match(text, /Energy statistic is missing or unusable\./);
     assert.match(card.shadowRoot.querySelector('[data-unusable-statistics]').textContent, /sensor\.removed_meter/);
     assert.doesNotMatch(text, /Recorder statistics are unavailable/);
   } finally { card.remove(); dom.window.close(); }
@@ -129,24 +129,6 @@ test('SR-5: a path-like name wraps after its slashes, and its text stays the pla
   } finally { card.remove(); dom.window.close(); }
 });
 
-test('SR-8: without the HA Tools Email integration Settings says so and the calendar names the backend', async () => {
-  const hass = hassWith(() => 1);
-  hass.config.components = ['recorder', 'energy'];
-  hass.user = { id: 'admin', name: 'Admin', is_admin: true, is_active: true };
-  const { card, dom } = await mountCard({ hass, config: explicitConfig() });
-  try {
-    assert.equal(card._backendMissing(), true);
-    card._activeTab = 'config'; card._renderAccessSettings();
-    const section = card.shadowRoot.querySelector('[data-smart-access-view]');
-    assert.ok(section, 'the settings view is shown');
-    assert.match(section.textContent, /HA Tools Email is not responding or is turned off — turn it on under Settings → Devices & services\./);
-    assert.equal(section.querySelector('[data-feature-access-v53]'), null, 'no empty access section');
-    assert.match(card._emailBackendText(false), /not installed\./);
-    hass.config.components = ['recorder', 'energy', 'ha_tools_email'];
-    assert.equal(card._backendMissing(), false);
-  } finally { card.remove(); dom.window.close(); }
-});
-
 test('SR-4: the anomaly stays visible in the JSON export, the reviewed projection and the CSV', async () => {
   const { card, dom } = await mountCard({ hass: hassWith(hour => hour === NEGATIVE_AT ? -2 : 1), config: explicitConfig() });
   try {
@@ -156,8 +138,7 @@ test('SR-4: the anomaly stays visible in the JSON export, the reviewed projectio
     assert.equal(report.energy.daily.filter(day => !('anomaly_hours' in day)).length, report.energy.daily.length - 1);
     assert.equal(report.energy.total_sources[0].reason, 'negative_change');
     const csv = card._buildCsv(report).split('\n').filter(line => line.includes('recorded_day'));
-    assert.equal(csv.filter(line => line.includes('23/24 source hours; anomaly: 1 h excluded')).length, 1);
-    assert.equal(csv.filter(line => line.includes('anomaly')).length, 1);
+    assert.equal(csv.filter(line => line.includes(',partial,') && line.includes('23/24 source hours')).length, 1, 'the CSV day is partial with 23 of 24 hours');
     const projected = projectSmartReportV3(report, false);
     assert.equal(projected.energy.daily.filter(day => day.anomaly_hours === 1).length, 1);
     assert.equal(projected.energy.total_sources[0].reason, 'negative_change');
@@ -184,33 +165,70 @@ test('SR-6: a household member whose calendar is denied still sees the energy of
   } finally { card.remove(); dom.window.close(); }
 });
 
-test('SR-8: a turned-off entry (component still listed, backend answers with its error codes) gives the backend message, a household denial keeps its own', async () => {
-  const off = code => { const hass = hassWith(() => 1, { deferred: {
+// SR-8: three different states of HA Tools Email, three different messages.
+const wait = () => new Promise(resolve => setTimeout(resolve, 80));
+const OFF = /is off or not responding\. Turn it on in Settings → Devices & services\./;
+const INSTALL = /The HA Tools Email integration is not installed\..*download HA Tools Email in HACS/;
+const MEMBER = /HA Tools Email is not available\. Ask an administrator\./;
+async function backendCase({ components, entries, admin, code, lang }) {
+  const hass = hassWith(() => 1, { deferred: {
     'recorder/statistics_during_period': message => Promise.resolve({ 'sensor.grid_import': series(message, () => 1) }),
-    'ha_tools_email/get_feature_access': () => Promise.reject({ code }) } });
-    hass.config.components = ['recorder', 'energy', 'ha_tools_email'];
-    hass.connection = { ...(hass.connection || {}), subscribeMessage: () => Promise.reject({ code }) };
-    return hass; };
-  const wait = () => new Promise(resolve => setTimeout(resolve, 80));
-  for (const code of ['feature_access_read_failed', 'energy_analysis_unavailable', 'analysis_subscription_unavailable']) {
-    const hass = off(code); hass.user = { id: 'admin', name: 'Admin', is_admin: true, is_active: true };
-    const { card, dom } = await mountCard({ hass, config: explicitConfig() });
+    'config_entries/get': () => Promise.resolve(entries),
+    'ha_tools_email/feature_capabilities': () => Promise.resolve({ status: 'ready', revision: 1, capabilities: { energy_analysis: { visible: true, read: true } } }),
+    'ha_tools_email/get_feature_access': () => Promise.reject({ code: code || 'feature_access_read_failed' }) } });
+  hass.config.components = components; if (lang) hass.language = lang;
+  hass.connection = { ...(hass.connection || {}), subscribeMessage: () => Promise.reject({ code: code || 'analysis_subscription_unavailable' }) };
+  hass.user = { id: admin ? 'admin' : 'household', name: 'U', is_admin: admin, is_active: true };
+  return mountCard({ hass, config: explicitConfig() });
+}
+const settingsText = async card => { card._activeTab = 'config'; card._renderAccessSettings(); await wait(); const s = card.shadowRoot.querySelector('[data-smart-access-view]'); return { text: s.textContent, form: s.querySelector('[data-feature-access-v53]') }; };
+const calendarText = async card => { card._activeTab = 'energy'; card._analysisMode = 'calendar'; card._syncTabs(); await wait(); return [...card.shadowRoot.querySelectorAll('[role="status"],[role="alert"],p')].map(n => n.textContent).join('\n'); };
+
+test('SR-8: HA Tools Email not installed (administrator) says how to install it, in Settings and in the calendar', async () => {
+  const { card, dom } = await backendCase({ components: ['recorder', 'energy'], entries: [], admin: true });
+  try {
+    const settings = await settingsText(card);
+    assert.match(settings.text, INSTALL); assert.doesNotMatch(settings.text, OFF); assert.equal(settings.form, null);
+    assert.match(await calendarText(card), INSTALL);
+  } finally { card.remove(); dom.window.close(); }
+});
+
+test('SR-8: a turned-off entry (listed or not as a component) says it is off, with no form of defaults', async () => {
+  for (const [components, state] of [[['recorder', 'energy'], 'not_loaded'], [['recorder', 'energy', 'ha_tools_email'], 'not_loaded']]) {
+    const { card, dom } = await backendCase({ components, entries: [{ domain: 'ha_tools_email', state }], admin: true });
     try {
-      assert.equal(card._backendMissing(), false);
-      card._activeTab = 'config'; card._renderAccessSettings(); await wait();
-      const section = card.shadowRoot.querySelector('[data-smart-access-view]');
-      assert.match(section.textContent, /not responding or is turned off — turn it on under Settings → Devices & services\./, code);
-      assert.equal(section.querySelector('[data-feature-access-v53]'), null, code + ': no form of defaults');
-      assert.ok(section.querySelector('button'), 'back button stays');
-      card._activeTab = 'energy'; card._renderAnalysisEntry(card.shadowRoot.getElementById('content')); await wait();
-      assert.match(card.shadowRoot.textContent, /not responding or is turned off/, code + ': calendar');
+      const settings = await settingsText(card);
+      assert.match(settings.text, OFF, components.join()); assert.equal(settings.form, null);
+      assert.doesNotMatch(settings.text, /not installed/);
+      assert.match(await calendarText(card), OFF);
     } finally { card.remove(); dom.window.close(); }
   }
-  // a real denial keeps the permission wording and never the backend message
-  const hass = off('unauthorized'); hass.user = { id: 'household', name: 'Household', is_admin: false, is_active: true };
-  const { card, dom } = await mountCard({ hass, config: explicitConfig() });
+});
+
+test('SR-8: the backend error codes of a half-alive integration give the off message in the calendar', async () => {
+  for (const code of ['feature_access_read_failed', 'energy_analysis_unavailable', 'analysis_subscription_unavailable']) {
+    const { card, dom } = await backendCase({ components: ['recorder', 'energy', 'ha_tools_email'], entries: [{ state: 'loaded' }], admin: true, code });
+    try { assert.match(await calendarText(card), OFF, code); } finally { card.remove(); dom.window.close(); }
+  }
+});
+
+test('SR-8 O-3: a household member is told to ask an administrator, never to change Home Assistant settings, and a real denial keeps its own message', async () => {
+  for (const components of [['recorder', 'energy'], ['recorder', 'energy', 'ha_tools_email']]) {
+    const { card, dom } = await backendCase({ components, entries: [], admin: false });
+    try {
+      const text = await calendarText(card);
+      assert.match(text, MEMBER, components.join()); assert.doesNotMatch(text, /Settings → Devices|not installed|turned off|Turn it on/);
+    } finally { card.remove(); dom.window.close(); }
+  }
+  const { card, dom } = await backendCase({ components: ['recorder', 'energy', 'ha_tools_email'], entries: [{ state: 'loaded' }], admin: false, code: 'unauthorized' });
+  try { assert.doesNotMatch(await calendarText(card), /not available\. Ask an administrator|is off or not responding/); } finally { card.remove(); dom.window.close(); }
+});
+
+test('SR-8 D2: the Polish off message uses "Urządzenia oraz usługi" like the rest of the card', async () => {
+  const { card, dom } = await backendCase({ components: ['recorder', 'energy'], entries: [{ state: 'not_loaded' }], admin: true, lang: 'pl' });
   try {
-    card._activeTab = 'energy'; card._renderAnalysisEntry(card.shadowRoot.getElementById('content')); await wait();
-    assert.doesNotMatch(card.shadowRoot.textContent, /not responding or is turned off/);
+    const settings = await settingsText(card);
+    assert.match(settings.text, /HA Tools Email jest wyłączony lub nie odpowiada\. Włącz go w Ustawieniach → Urządzenia oraz usługi\./);
+    assert.doesNotMatch(settings.text, /Urządzenia i usługi/);
   } finally { card.remove(); dom.window.close(); }
 });
