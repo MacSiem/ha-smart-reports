@@ -12,7 +12,8 @@ function createEnergyAnalysisViewV53({card, format} = {}) {
   const valid = value => typeof value === 'string' ? /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number.isFinite(Number(value)) : typeof value === 'number' && Number.isFinite(value);
   // Pass Decimal strings directly to the shared Intl formatter. Never reprice or round a bill here.
   const number = (value, options) => valid(value) ? ui.number(value, options) : unknown();
-  const quantity = (value, unit = 'kWh', signed = false) => valid(value)
+  // Smart Reports 4.4.2: float noise from sums and differences ("0.1999999999998856") is cleaned to 12 significant digits for kWh; money is never touched.
+  const quantity = (raw, unit = 'kWh', signed = false, value = unit === 'kWh' && valid(raw) && /\.\d{10}/.test(String(raw)) ? String(Number(Number(raw).toPrecision(12))) : raw) => valid(value)
     ? `${signed && !String(value).startsWith('-') && /[1-9]/.test(String(value).split(/[eE]/)[0]) ? '+' : ''}${number(value)}${unit === '%' ? '' : ' '}${unit}` : unknown();
   const money = (value, currency, signed = false) => quantity(value, currency || t('currency unknown','waluta nieznana'), signed);
   // Presentation only: exact server values remain in Data and named details.

@@ -111,7 +111,7 @@ test('SR-6: a household account the recorder refuses sees the access message, ne
   }
 });
 
-test('SR-5: a path-like name wraps after its slashes (zero-width break after each slash)', async () => {
+test('SR-5: a path-like name wraps after its slashes (wbr, the text is unchanged)', async () => {
   const states = {};
   for (let index = 1; index <= 3; index += 1) states[`automation.t${index}`] = { state: 'on', attributes: { friendly_name: `Automatyzacja testowa 00${index} — scena/czujnik/harmonogram`, last_triggered: '2026-08-30T10:00:00Z' } };
   const { card, dom } = await mountCard({ hass: hassWith(() => 1, { states }), config: explicitConfig() });
@@ -120,9 +120,9 @@ test('SR-5: a path-like name wraps after its slashes (zero-width break after eac
     const names = [...card.shadowRoot.querySelectorAll('.row-name')];
     assert.equal(names.length, 3);
     for (const name of names) {
-      assert.match(name.textContent.replace(/\u200b/g, ''), /^Automatyzacja testowa 00\d — scena\/czujnik\/harmonogram$/);
-      assert.equal(name.textContent.split('\u200b').length, 3, 'a break opportunity after each slash');
-      assert.doesNotMatch(name.textContent, /harmono\u200b/);
+      assert.match(name.textContent, /^Automatyzacja testowa 00\d — scena\/czujnik\/harmonogram$/, 'the name keeps no invisible character (it is pasted into YAML and search)');
+      assert.equal(name.querySelectorAll('wbr').length, 2, 'a break opportunity after each slash');
+      assert.doesNotMatch(name.textContent, /[\u200b\u200c\u200d\u2060\ufeff]/);
     }
   } finally { card.remove(); dom.window.close(); }
 });
@@ -260,4 +260,25 @@ test('SR-10: calendar table headers wrap between words, not inside them', () => 
     const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
     assert.match(source, /\.energy-analysis-v53 th\{font-weight:600;overflow-wrap:break-word\}/, file);
   }
+});
+
+test('number precision: a difference or sum from the server never shows floating-point noise (Calendar "Unmeasured" row)', () => {
+  const { createEnergyAnalysisViewV53 } = require('../shared/ha-tools-energy-analysis-view.js');
+  const view = createEnergyAnalysisViewV53({ card: { _hass: { language: 'pl', locale: { language: 'pl' } } } });
+  const snapshot = {
+    schema: 2, period: { kind: 'day' }, totals: { kwh: '10.433', currency: 'PLN' },
+    groups: { unmeasured: { kwh: '0.1999999999998856', usage_cost: null } },
+    comparisons: { previous: { status: 'ready', current_kwh: '10.433', baseline_kwh: '10.233', delta_kwh: '0.1999999999998856', percent: '1.95', groups: { unmeasured: { status: 'ready', delta_kwh: '0.1999999999998856', delta_usage_cost: null, percent: '1.95' }, areas: {} } } },
+  };
+  for (const [section, level] of [['comparison', 'areas'], ['overview', 'areas']]) {
+    for (const mode of ['chart', 'data']) {
+      const html = view.markup(snapshot, { section, level, view: mode, comparison: 'previous' });
+      assert.doesNotMatch(html, /\d[.,]\d{4,}\s*kWh/, `${section}/${mode} shows no long decimal`);
+      assert.doesNotMatch(html, /1999999/);
+    }
+  }
+  const text = view.markup(snapshot, { section: 'comparison', level: 'areas', view: 'data', comparison: 'previous' });
+  assert.match(text, /\+0,2 kWh/);
+  assert.match(view.markup({ ...snapshot, totals: { kwh: '0.94200000000000724', currency: 'PLN' } }, { section: 'overview', view: 'data' }), /0,942 kWh/);
+  assert.match(view.markup({ ...snapshot, totals: { kwh: '12.34567891', currency: 'PLN' } }, { section: 'overview', view: 'data' }), /12,34567891 kWh/, 'real precision is kept');
 });

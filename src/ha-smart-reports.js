@@ -2259,7 +2259,8 @@ function createEnergyAnalysisViewV53({card, format} = {}) {
   const valid = value => typeof value === 'string' ? /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) && Number.isFinite(Number(value)) : typeof value === 'number' && Number.isFinite(value);
   // Pass Decimal strings directly to the shared Intl formatter. Never reprice or round a bill here.
   const number = (value, options) => valid(value) ? ui.number(value, options) : unknown();
-  const quantity = (value, unit = 'kWh', signed = false) => valid(value)
+  // Smart Reports 4.4.2: float noise from sums and differences ("0.1999999999998856") is cleaned to 12 significant digits for kWh; money is never touched.
+  const quantity = (raw, unit = 'kWh', signed = false, value = unit === 'kWh' && valid(raw) && /\.\d{10}/.test(String(raw)) ? String(Number(Number(raw).toPrecision(12))) : raw) => valid(value)
     ? `${signed && !String(value).startsWith('-') && /[1-9]/.test(String(value).split(/[eE]/)[0]) ? '+' : ''}${number(value)}${unit === '%' ? '' : ' '}${unit}` : unknown();
   const money = (value, currency, signed = false) => quantity(value, currency || t('currency unknown','waluta nieznana'), signed);
   // Presentation only: exact server values remain in Data and named details.
@@ -6746,7 +6747,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       for (const source of rows) {
         const row = document.createElement('div'); row.className = `chart-row${source.depth > 0 ? ' child' : ''}`;
         if (deviceContext) row.dataset.deviceStatistic = source.statistic_id;
-        const name = document.createElement('span'); name.className = 'row-name'; name.textContent = (source.label || source.statistic_id).replace(/\//g, '/\u200b');
+        const name = document.createElement('span'); name.className = 'row-name'; this._setBreakableName(name, source.label || source.statistic_id);
         const measured = finite(source); const value = document.createElement('span'); value.textContent = `${this._formatNumber(measured, unit ? 2 : 0)}${unit ? ` ${unit}` : ''}`;
         const track = document.createElement('div'); track.className = 'bar-track';
         const bar = document.createElement('div'); bar.className = 'bar-fill'; bar.style.width = `${maximum > 0 && measured !== null ? Math.max(0, Math.min(100, measured / maximum * 100)) : 0}%`;
@@ -6881,6 +6882,11 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
 
     // 4.4.2: a long path-like name ("scene/sensor/schedule") wraps after its slashes, not inside a word;
     // text content stays the plain name. Only a segment wider than the line still breaks anywhere.
+
+    _setBreakableName(node, value) {
+      const parts = String(value ?? '').split('/');
+      node.replaceChildren(...parts.flatMap((part, index) => index < parts.length - 1 ? [part + '/', document.createElement('wbr')] : [part]));
+    }
 
     _stateBlock(title, detail, className, role, result = className || 'not_checked') {
       const block = document.createElement('section'); block.className = `state ${className || ''}`.trim(); if (role) block.setAttribute('role', role);
@@ -7302,7 +7308,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       if (this._energyView === 'devices' && String(this._deviceQuery || '').trim()) evidence.open = true;
       for (const source of (this._energyView === 'devices' ? this._filteredDevices(evidenceSources) : evidenceSources)) {
         const row = document.createElement('div'); row.className = 'row'; row.dataset.energySource = source.statistic_id;
-        const name = document.createElement('span'); name.className = 'row-name'; const sourceLabel = source.label || source.statistic_id; name.textContent = (sourceLabel === source.statistic_id ? source.statistic_id : `${sourceLabel} (${source.statistic_id})`).replace(/\//g, '/\u200b');
+        const name = document.createElement('span'); name.className = 'row-name'; const sourceLabel = source.label || source.statistic_id; this._setBreakableName(name, sourceLabel === source.statistic_id ? source.statistic_id : `${sourceLabel} (${source.statistic_id})`);
         const detail = document.createElement('span'); detail.className = source.status === 'ready' ? 'status-ready' : 'warning'; detail.textContent = source.reason ? `${this._t(source.status)}: ${this._t(source.reason)}` : this._t(source.status);
         row.append(name, detail); evidenceList.appendChild(row);
       }
@@ -7388,7 +7394,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       }).length;
       const summary = document.createElement('div'); summary.className = 'summary'; summary.append(this._metric('Total automations', String(automations.length)), this._metric('Active', String(active)), this._metric('Disabled', String(disabled)), this._metric('Triggered today', String(triggeredToday))); container.appendChild(summary);
       const heading = document.createElement('h3'); heading.className = 'section'; heading.textContent = this._t('Recent activity'); container.appendChild(heading); const list = document.createElement('div'); list.className = 'list';
-      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; name.textContent = String(automation.label ?? '').replace(/\//g, '/\u200b'); const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._automationStateText(automation.state)}`; row.append(name, status); list.appendChild(row); }
+      for (const automation of automations.slice(0, 10)) { const row = document.createElement('div'); row.className = 'row'; const name = document.createElement('span'); name.className = 'row-name'; this._setBreakableName(name, automation.label); const status = document.createElement('span'); status.textContent = `${this._timeAgo(automation.last_triggered)} · ${this._automationStateText(automation.state)}`; row.append(name, status); list.appendChild(row); }
       if (automations.length === 0) { const empty = document.createElement('p'); empty.className = 'muted'; empty.textContent = this._t('No automation entities are available.'); list.appendChild(empty); }
       container.appendChild(list);
     }

@@ -35,6 +35,8 @@ All notable changes to **Smart Reports** are documented here.
 - A long path-like name in the Automations list (for example "scene/sensor/schedule") wraps after its slashes instead of inside a word ("harmonogra" / "m").
 - Changing the period while "Compare with the previous period" is still loading no longer shows "Couldn't load energy statistics" (`wire_occupied`) for about a minute: the new request waits for the older read and the newer period wins. Seen since 4.3.2.
 - At 390 px the headers of the calendar tables (for example "Odniesienie", "Unmeasured") wrap only between words; a narrow table scrolls inside its frame instead of splitting a word.
+- Calendar and analysis view: a difference or sum of kWh no longer shows floating-point noise; the "Unmeasured" change reads "+0.2 kWh" instead of "+0.1999999999998856 kWh" (Polish "+0,2 kWh"); real precision is kept. The slash wrapping uses a break opportunity in the page, so a name copied into YAML or search has no hidden character.
+- Size: the served card is 500 145 B; its test limit rises from 500 000 to 501 200 B (about 1 kB headroom) for the fixes above, with their texts kept readable.
 
 ## 4.4.1 (2026-12-07)
 

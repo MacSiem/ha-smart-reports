@@ -13,9 +13,9 @@
       "sha256": "02dbb4f88b908a91ec5fd3775edbf1033c6ed7230c062120eee2c87d097d91e5"
     },
     "shared/ha-tools-energy-analysis-view.js": {
-      "sha256": "669f3566cad08b1ae08e34bf42da05017d46b9854cf3e59a108f86436cd53ee7",
+      "sha256": "f1272da3f184c2f3840daa51e831135307918e5bb169cef9edcc9a82a80bc8c2",
       "donorSha256": "deb57a4a03edb4862e5431f4f224494fc205cb632b604b4a9569fb87df524704",
-      "localChanges": "Smart Reports 4.3.2: Calendar known readings, matched comparison, fixed-fee split and gap diagnostics, taken from the Email & Reports copy; the reviewed source now equals the shipped runtime block. Smart Reports 4.4.2: the tariff-zone list shows kWh to three places instead of a raw floating-point value, and current prices name the entity instead of its id. Smart Reports 4.4.2: table headers wrap only between words (overflow-wrap:break-word, not anywhere), so a narrow column scrolls instead of splitting \"Odniesienie\"."
+      "localChanges": "Smart Reports 4.3.2: Calendar known readings, matched comparison, fixed-fee split and gap diagnostics, taken from the Email & Reports copy; the reviewed source now equals the shipped runtime block. Smart Reports 4.4.2: the tariff-zone list shows kWh to three places instead of a raw floating-point value, and current prices name the entity instead of its id. Smart Reports 4.4.2: table headers wrap only between words (overflow-wrap:break-word, not anywhere), so a narrow column scrolls instead of splitting \"Odniesienie\". Smart Reports 4.4.2: kWh values drop floating-point noise (12 significant digits), so a difference shows \"0,2 kWh\" instead of \"0,1999999999998856 kWh\"."
     },
     "shared/ha-tools-feature-access.js": {
       "sha256": "617a6744c6c505f6fc7cb4f962a16f42ef6bf76a3a394513bb692dc34b204864",
