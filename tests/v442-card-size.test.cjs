@@ -18,7 +18,8 @@ const removed=require('./fixtures/v442-removed-css.json');
 const SOURCE=fs.readFileSync(path.join(__dirname,'..','src','ha-smart-reports.js'),'utf8');
 // 4.4.2 (SR-2): the served card is minified from src/ (scripts/build-card.cjs). The readable source
 // keeps a budget so growth stays visible in review; the served file has its own, lower budget.
-const SOURCE_BUDGET=696000, SERVED_BUDGET=500000, V8_GOAL=450000;
+// Scenario-matrix fixes (negative hour, missing statistic, backend off): source budget 696 000 -> 702 000; the served card stays under 500 000.
+const SOURCE_BUDGET=702000, SERVED_BUDGET=500000, V8_GOAL=450000;
 const SERVED=fs.readFileSync(path.join(__dirname,'..','ha-smart-reports.js'));
 
 test('size: the served card is minified within its budget; the 450 000 B goal and why it is not reached',()=>{
