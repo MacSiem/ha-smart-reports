@@ -16,7 +16,7 @@ function projectSmartReportV3(report, includePrivate = false) {
   const status = choice(['ready','partial','no_data','idle','loading','not_configured','unsupported','permission_denied','error','invalid','noncomparable','unavailable','unknown']);
   const reason = choice(['request_failed','loading','not_configured','no_data','missing_statistics','missing_rate','missing_currency','energy_data_unavailable',
     'currency_mismatch','partial_cost','unsupported_source','partial_energy','incompatible_energy_metadata','incompatible_currency_metadata',
-    'invalid_bucket','outside_requested_window','missing_change','incomplete_coverage','historical_flat_rate_unavailable',
+    'invalid_bucket','outside_requested_window','missing_change','negative_change','missing_metadata','incomplete_coverage','historical_flat_rate_unavailable',
     'tariff_authority_unavailable','tariff_unconfirmed','invalid_profile','invalid_root_sources','nonaligned_window','nonaligned_boundary',
     'invalid_measurement','nonfinite_measurement','missing_measurement','invalid_timestamp','outside_validity','ambiguous_rules','mixed_rate_bucket',
     'nonfinite_cost','invalid_coverage','overlapping_measurement','nonfinite_total','ambiguous_local_cutoff','nonexistent_local_cutoff',
@@ -37,7 +37,7 @@ function projectSmartReportV3(report, includePrivate = false) {
   const source = {statistic_id:identity,label,role:choice(['total','cost','device','priced_energy']),value:number,recorded_value:number,coverage,unit,status,provenance,included_in_stat:identity,reason};
   const total = {label,status,value:number,unit,source_statistic_ids:[identity]};
   const subtotal = {value:number,unit,status,...fields('sources_with_data complete_sources configured_sources',number),source_statistic_ids:[identity]};
-  const day = {start:stamp,end:stamp,value:number,recorded_value:number,unit,status,observed_source_hours:number,expected_source_hours:number};
+  const day = {start:stamp,end:stamp,value:number,recorded_value:number,unit,status,observed_source_hours:number,expected_source_hours:number,anomaly_hours:number};
   const measuredBySource = (value, owner) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     // Dynamic map keys are restricted to this record's explicit source IDs.

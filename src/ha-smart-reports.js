@@ -1668,7 +1668,7 @@ function createExportDialog(options) {
 }
 // END HA TOOLS EXPORT V3
 
-  // BEGIN SMART REPORTS EXPORT V3 source-sha256=570a233a9854b836d86500788946f6c3c4a2dbe6601cd5d2393e9e9f6fcfb1c1
+  // BEGIN SMART REPORTS EXPORT V3 source-sha256=4f3e1a5e1fbf68c7c4428af1f7e211f0d322748e1b8f05fafc84e4cd72028c0b
 // Smart Reports reviewed export boundary. Pure schema-directed projection;
 // never traverse unknown input keys, arbitrary config, profiles or raw errors.
 function projectSmartReportV3(report, includePrivate = false) {
@@ -1687,7 +1687,7 @@ function projectSmartReportV3(report, includePrivate = false) {
   const status = choice(['ready','partial','no_data','idle','loading','not_configured','unsupported','permission_denied','error','invalid','noncomparable','unavailable','unknown']);
   const reason = choice(['request_failed','loading','not_configured','no_data','missing_statistics','missing_rate','missing_currency','energy_data_unavailable',
     'currency_mismatch','partial_cost','unsupported_source','partial_energy','incompatible_energy_metadata','incompatible_currency_metadata',
-    'invalid_bucket','outside_requested_window','missing_change','incomplete_coverage','historical_flat_rate_unavailable',
+    'invalid_bucket','outside_requested_window','missing_change','negative_change','missing_metadata','incomplete_coverage','historical_flat_rate_unavailable',
     'tariff_authority_unavailable','tariff_unconfirmed','invalid_profile','invalid_root_sources','nonaligned_window','nonaligned_boundary',
     'invalid_measurement','nonfinite_measurement','missing_measurement','invalid_timestamp','outside_validity','ambiguous_rules','mixed_rate_bucket',
     'nonfinite_cost','invalid_coverage','overlapping_measurement','nonfinite_total','ambiguous_local_cutoff','nonexistent_local_cutoff',
@@ -1708,7 +1708,7 @@ function projectSmartReportV3(report, includePrivate = false) {
   const source = {statistic_id:identity,label,role:choice(['total','cost','device','priced_energy']),value:number,recorded_value:number,coverage,unit,status,provenance,included_in_stat:identity,reason};
   const total = {label,status,value:number,unit,source_statistic_ids:[identity]};
   const subtotal = {value:number,unit,status,...fields('sources_with_data complete_sources configured_sources',number),source_statistic_ids:[identity]};
-  const day = {start:stamp,end:stamp,value:number,recorded_value:number,unit,status,observed_source_hours:number,expected_source_hours:number};
+  const day = {start:stamp,end:stamp,value:number,recorded_value:number,unit,status,observed_source_hours:number,expected_source_hours:number,anomaly_hours:number};
   const measuredBySource = (value, owner) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     // Dynamic map keys are restricted to this record's explicit source IDs.
@@ -7478,7 +7478,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
           if (source.coverage) for (const [key, unit] of [['observed_hours', 'h'], ['expected_hours', 'h'], ['first_sample', 'UTC'], ['last_sample', 'UTC']]) rows.push([...base, 'energy', `${kind}_${key}`, source.statistic_id, source.label, source.coverage[key], unit, source.status, 'recorder_available_samples', source.included_in_stat, source.reason || '']);
         }
       }
-      for (const day of report.energy.daily || []) rows.push([...base, 'energy', 'recorded_day', '', `${day.start} / ${day.end}`, day.recorded_value, 'kWh', day.status, 'recorder_available_samples', '', `${day.observed_source_hours}/${day.expected_source_hours} source hours`]);
+      for (const day of report.energy.daily || []) rows.push([...base, 'energy', 'recorded_day', '', `${day.start} / ${day.end}`, day.recorded_value, 'kWh', day.status, 'recorder_available_samples', '', `${day.observed_source_hours}/${day.expected_source_hours} source hours${day.anomaly_hours > 0 ? `; anomaly: ${day.anomaly_hours} h excluded` : ''}`]);
       for (const device of report.energy.devices) rows.push([...base, 'energy', 'device', device.statistic_id, device.label, device.value, device.unit, device.status, device.provenance, device.included_in_stat, '']);
       if (report.comparison) {
         const pair = report.comparison;

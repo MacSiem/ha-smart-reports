@@ -275,7 +275,11 @@ values while loading; errors never export stale data.
   metadata has no unit class.
 - Exact `Wh`, `kWh` and `MWh` units are normalized to kWh. String numerics,
   non-finite values, negative import changes, gaps and overlaps are not
-  silently repaired.
+  silently repaired. A negative step of the counter makes only its own hour an
+  anomaly: the hour is left out of **Recorded consumption** and marked on its
+  day ("Anomaly: excluded 1 h"), the complete total stays withheld, and every
+  other hour and day is counted. Zero consumption, a jump and a reset are not
+  anomalies.
 - Today, 7-day and 30-day periods start at local midnight. DST days may be 23
   or 25 hours.
 - The report ends at the last completed UTC hour shown in its range and exports.

@@ -2,6 +2,7 @@
 // 4.4.2 scenario-matrix fixes (SR-4 negative hour, SR-5 word wrap, SR-6/SR-7 messages, SR-8 backend off).
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { projectSmartReportV3 } = require('../shared/ha-smart-reports-export.js');
 const { loadRuntime, makeHass, mountCard, metadata, calendarSeries, explicitConfig } = require('./helpers/smart-reports-harness.cjs');
 
 const hoursOf = message => Math.ceil((Date.parse(message.end_time) - Date.parse(message.start_time)) / 3600000);
@@ -144,5 +145,42 @@ test('SR-8: without the HA Tools Email integration Settings says so and the cale
     assert.match(card._emailBackendText(false), /not installed\..*If it is installed but turned off, turn it on under Settings → Devices & services\./);
     hass.config.components = ['recorder', 'energy', 'ha_tools_email'];
     assert.equal(card._backendMissing(), false);
+  } finally { card.remove(); dom.window.close(); }
+});
+
+test('SR-4: the anomaly stays visible in the JSON export, the reviewed projection and the CSV', async () => {
+  const { card, dom } = await mountCard({ hass: hassWith(hour => hour === NEGATIVE_AT ? -2 : 1), config: explicitConfig() });
+  try {
+    const report = JSON.parse(JSON.stringify(card._buildExportDocument(new Date('2026-08-30T12:00:00.000Z'))));
+    const marked = report.energy.daily.filter(day => day.anomaly_hours > 0);
+    assert.equal(marked.length, 1); assert.equal(marked[0].anomaly_hours, 1); assert.equal(marked[0].status, 'partial');
+    assert.equal(report.energy.daily.filter(day => !('anomaly_hours' in day)).length, report.energy.daily.length - 1);
+    assert.equal(report.energy.total_sources[0].reason, 'negative_change');
+    const csv = card._buildCsv(report).split('\n').filter(line => line.includes('recorded_day'));
+    assert.equal(csv.filter(line => line.includes('23/24 source hours; anomaly: 1 h excluded')).length, 1);
+    assert.equal(csv.filter(line => line.includes('anomaly')).length, 1);
+    const projected = projectSmartReportV3(report, false);
+    assert.equal(projected.energy.daily.filter(day => day.anomaly_hours === 1).length, 1);
+    assert.equal(projected.energy.total_sources[0].reason, 'negative_change');
+    assert.ok(projected.energy.daily.every(day => day.anomaly_hours === undefined || day.anomaly_hours === 1 || day.anomaly_hours === null));
+  } finally { card.remove(); dom.window.close(); }
+});
+
+test('SR-6: a household member whose calendar is denied still sees the energy of every day when only the newest hour is negative', async () => {
+  // The kit variant "household-denied" showed empty days: the recorder compiled a live row of -448.67 kWh for the newest hour of the meter.
+  const hass = hassWith(() => 1, {});
+  hass.callWS = (original => message => message.type === 'recorder/statistics_during_period'
+    ? Promise.resolve({ 'sensor.grid_import': (rows => { rows[rows.length - 1].change = -448.67; return rows; })(series(message, () => 1)) })
+    : message.type === 'ha_tools_email/feature_capabilities' ? Promise.resolve({ status: 'ready', revision: 1, capabilities: { energy_analysis: { visible: false, read: false } } })
+    : original(message))(hass.callWS);
+  hass.user = { id: 'household', name: 'Household', is_admin: false, is_active: true };
+  hass.config.components = ['ha_tools_email'];
+  const { card, dom } = await mountCard({ hass, config: explicitConfig() });
+  try {
+    const days = card._energyViewState.daily;
+    assert.equal(days.slice(0, -1).every(day => day.status === 'ready' && day.recorded_value === day.expected_source_hours), true);
+    const newest = days.at(-1);
+    assert.equal(newest.anomaly_hours, 1); assert.equal(newest.recorded_value, newest.expected_source_hours - 1);
+    assert.doesNotMatch(card.shadowRoot.textContent, /No measurements/);
   } finally { card.remove(); dom.window.close(); }
 });

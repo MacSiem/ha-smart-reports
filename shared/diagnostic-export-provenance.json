@@ -17,8 +17,8 @@
       "upstreamCommit": "5a74b10b0beafc820c21e2f28597527006c7ec70"
     },
     "shared/ha-smart-reports-export.js": {
-      "sourceSha256": "570a233a9854b836d86500788946f6c3c4a2dbe6601cd5d2393e9e9f6fcfb1c1",
-      "runtimeSha256": "7a6f48d8cd86dce645f01f9ff6534e462b47d9d3ca23ee876c2c1727c2b7f318"
+      "sourceSha256": "4f3e1a5e1fbf68c7c4428af1f7e211f0d322748e1b8f05fafc84e4cd72028c0b",
+      "runtimeSha256": "084d8acffb18e4479f82a3846dff350b03cdcd9b7a09697f94fb38da90047f19"
     }
   }
 }
