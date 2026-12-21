@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Reports</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { padding: 24px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body.light { color-scheme: light; background: #f4f5f7; --card-background-color: #ffffff; --primary-text-color: #172033;
+    --secondary-text-color: #667085; --divider-color: #d9e0ea; --primary-color: #2563eb; }
+  body.dark { color-scheme: dark; background: #111318; --card-background-color: #1c1e26; --primary-text-color: #f3f4f6;
+    --secondary-text-color: #aeb7c6; --divider-color: #3a4150; --primary-color: #60a5fa; }
+  ha-smart-reports { display: block; }
+</style>
+</head>
+<body>
+<ha-smart-reports id="card"></ha-smart-reports>
+<script>
+if (!customElements.get('ha-card')) customElements.define('ha-card', class extends HTMLElement {
+  constructor() { super(); this.style.display = 'block'; }
+});
+try { localStorage.setItem('ha-smart-reports-support-dismissed', '1'); } catch (e) {}
+</script>
+<script src="../../../ha-smart-reports.js"></script>
+<script>
+(function () {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  const width = Number(params.get('width')) || 480;
+  // The analysis view formats times in the browser zone, so the mock HA uses the same zone (CET in December).
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin';
+  document.body.className = theme;
+  const H = 3600000, MIN = 60000;
+  const now = new Date(Math.floor(Date.now() / H) * H + 23 * MIN);
+  const ago = (ms) => new Date(now.getTime() - ms).toISOString();
+
+  // Deterministic noise per absolute hour, so the previous period is consistent.
+  const noise = (t, salt) => { let x = Math.sin((t / H) * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const localHour = (t) => Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: tz }).format(new Date(t))) % 24;
+  const localDow = (t) => new Date(new Date(t).toLocaleString('en-US', { timeZone: tz })).getDay();
+  const night = (h) => h >= 22 || h < 6;
+
+  // Hourly kWh per device (December, heat pump house). Every value is quantised to whole Wh so that
+  // recorder statistics, analysis bins, rooms and tariff zones add up exactly like the real backend.
+  const own = {
+    'sensor.heat_pump_energy': (t, h) => (night(h) ? 0.55 : 0.85) + 0.45 * noise(t, 1) + (h >= 6 && h <= 8 ? 0.5 : 0),
+    'sensor.heat_pump_hot_water_energy': (t, h) => (h === 6 || h === 19) ? 1.3 + 0.3 * noise(t, 2) : 0.02,
+    'sensor.ev_charger_energy': (t, h) => ([0, 3].includes(localDow(t)) && h >= 2 && h <= 3) ? 6.9 + 0.3 * noise(t, 3) : (localDow(t) === 0 && h === 4 ? 2.4 : 0),
+    'sensor.washing_machine_energy': (t, h) => ([0, 3, 6].includes(localDow(t)) && (h === 10 || h === 11)) ? 0.55 + 0.2 * noise(t, 4) : 0.003,
+    'sensor.dishwasher_energy': (t, h) => (h === 21 && localDow(t) !== 2) ? 0.85 + 0.2 * noise(t, 5) : 0.002,
+    'sensor.kitchen_oven_energy': (t, h) => (h === 18 && noise(t, 6) > 0.35) ? 1.4 + 0.4 * noise(t, 7) : (h === 12 && localDow(t) === 0 ? 1.1 : 0),
+    'sensor.office_desk_energy': (t, h) => ([1, 2, 3, 4, 5].includes(localDow(t)) && h >= 8 && h <= 17) ? 0.11 + 0.05 * noise(t, 8) : (h >= 10 && h <= 12 ? 0.07 : 0.006),
+    'sensor.living_room_media_energy': (t, h) => (h >= 18 && h <= 22) || (localDow(t) % 6 === 0 && h >= 14 && h <= 16) ? 0.16 + 0.06 * noise(t, 9) : 0.012,
+    'sensor.fridge_freezer_energy': (t) => 0.034 + 0.012 * noise(t, 10),
+  };
+  const parentOf = { 'sensor.heat_pump_hot_water_energy': 'sensor.heat_pump_energy' };
+  const baseLoad = (t, h) => 0.14 + 0.08 * noise(t, 11) + ((h >= 7 && h <= 8) || (h >= 17 && h <= 22) ? 0.22 : 0);
+  const hourWh = (t) => {
+    const h = localHour(t), dev = {};
+    for (const id in own) dev[id] = Math.round(own[id](t, h) * 1000);
+    dev['sensor.heat_pump_energy'] += dev['sensor.heat_pump_hot_water_energy']; // meter includes nested circuit
+    const base = Math.round(baseLoad(t, h) * 1000);
+    let grid = base; for (const id in dev) if (!parentOf[id]) grid += dev[id];
+    return { grid, base, dev };
+  };
+  const gridKwh = (t) => hourWh(t).grid / 1000;
+  const rate = (t) => night(localHour(t)) ? 0.19 : 0.32;
+  const series = {
+    'sensor.grid_energy_import': gridKwh,
+    'sensor.grid_energy_cost': (t) => Math.round(hourWh(t).grid * rate(t) * 10) / 10000,
+  };
+  for (const id in own) series[id] = (t) => hourWh(t).dev[id] / 1000;
+  const deviceNames = {
+    'sensor.heat_pump_energy': 'Heat Pump', 'sensor.heat_pump_hot_water_energy': 'Hot Water Cylinder', 'sensor.ev_charger_energy': 'Garage EV Charger',
+    'sensor.washing_machine_energy': 'Washing Machine', 'sensor.dishwasher_energy': 'Dishwasher', 'sensor.kitchen_oven_energy': 'Kitchen Oven',
+    'sensor.office_desk_energy': 'Office Desk', 'sensor.living_room_media_energy': 'Living Room TV & Sonos', 'sensor.fridge_freezer_energy': 'Fridge Freezer',
+  };
+  const devices = own;
+
+  const metadata = {};
+  for (const id in series) metadata[id] = id === 'sensor.grid_energy_cost'
+    ? { statistic_id: id, has_sum: true, unit_class: null, statistics_unit_of_measurement: 'EUR' }
+    : { statistic_id: id, has_sum: true, unit_class: 'energy', statistics_unit_of_measurement: 'kWh' };
+
+  const st = (id, state, attrs, changedAgo) => ({ entity_id: id, state, attributes: attrs,
+    last_changed: ago(changedAgo || 40 * MIN), last_updated: ago(changedAgo || 40 * MIN), context: { id: 'c' + id.length } });
+  const states = {};
+  const add = (id, state, attrs, changed) => { states[id] = st(id, state, attrs, changed); };
+  // Automations
+  const autos = [
+    ['automation.hallway_lights_at_night', 'Hallway lights at night', 'on', 6 * MIN],
+    ['automation.morning_blinds', 'Morning blinds', 'on', 2 * H + 51 * MIN],
+    ['automation.ev_charge_on_night_tariff', 'EV charging on night tariff', 'on', 17 * H + 23 * MIN],
+    ['automation.heat_pump_eco_when_away', 'Heat pump eco mode when away', 'on', 9 * H + 40 * MIN],
+    ['automation.kitchen_leak_alert', 'Kitchen leak alert', 'on', 12 * 24 * H],
+    ['automation.front_door_unlocked_reminder', 'Front door left unlocked reminder', 'on', 1 * H + 12 * MIN],
+    ['automation.dishwasher_finished_notify', 'Dishwasher finished notification', 'on', 21 * H + 47 * MIN],
+    ['automation.garden_lights_sunset', 'Garden lights at sunset', 'on', 3 * H + 4 * MIN],
+    ['automation.office_desk_power_off', 'Office desk power off at 19:00', 'on', 5 * H + 23 * MIN],
+    ['automation.movie_mode_living_room', 'Movie mode in the living room', 'on', 26 * H],
+    ['automation.washing_machine_done', 'Washing machine done', 'on', 2 * 24 * H + 4 * H],
+    ['automation.garage_door_open_alert', 'Garage door open for 10 minutes', 'on', 4 * 24 * H],
+    ['automation.christmas_tree_lights', 'Christmas tree lights', 'on', 35 * MIN],
+    ['automation.bedroom_wake_up_light', 'Bedroom wake-up light', 'off', 41 * 24 * H],
+    ['automation.summer_garden_irrigation', 'Garden irrigation (summer)', 'off', 97 * 24 * H],
+  ];
+  for (const [id, name, s, last] of autos) add(id, s, { friendly_name: name, last_triggered: ago(last), mode: 'single', id: id.split('.')[1] }, last + 3 * MIN);
+  // Energy sensors
+  add('sensor.grid_energy_import', '18342.7', { friendly_name: 'Grid Energy Import', unit_of_measurement: 'kWh', device_class: 'energy', state_class: 'total_increasing' });
+  add('sensor.grid_energy_cost', '4791.36', { friendly_name: 'Grid Energy Cost', unit_of_measurement: 'EUR', device_class: 'monetary', state_class: 'total' });
+  for (const id in devices) add(id, (100 + Object.keys(states).length * 37.4).toFixed(1), { friendly_name: deviceNames[id] + ' Energy', unit_of_measurement: 'kWh', device_class: 'energy', state_class: 'total_increasing' });
+  // A believable rest of the home
+  const lights = ['Living Room Lamp', 'Kitchen Ceiling', 'Hallway Spots', 'Bedroom Bedside', 'Office Desk Lamp', 'Garden Path', 'Garage Strip', 'Christmas Tree'];
+  lights.forEach((n, i) => add('light.' + n.toLowerCase().replace(/ /g, '_'), i % 3 === 0 ? 'on' : 'off', { friendly_name: n }));
+  ['Living Room', 'Kitchen', 'Bedroom', 'Office', 'Hallway', 'Garage'].forEach((r, i) => {
+    const k = r.toLowerCase().replace(/ /g, '_');
+    add('sensor.' + k + '_temperature', (19.2 + i * 0.6).toFixed(1), { friendly_name: r + ' Temperature', unit_of_measurement: '°C', device_class: 'temperature' });
+    add('sensor.' + k + '_humidity', String(41 + i * 3), { friendly_name: r + ' Humidity', unit_of_measurement: '%', device_class: 'humidity' });
+  });
+  ['Hallway Motion Sensor', 'Kitchen Leak Sensor', 'Aqara Door Sensor', 'Garage Door Contact', 'Bedroom Window', 'Office Presence'].forEach((n, i) => add('binary_sensor.' + n.toLowerCase().replace(/ /g, '_'), i === 0 ? 'on' : 'off', { friendly_name: n }));
+  ['Shelly Plus 1PM Boiler', 'Office Desk Plug', 'Christmas Lights Plug', 'Dehumidifier Plug'].forEach((n, i) => add('switch.' + n.toLowerCase().replace(/ /g, '_'), i % 2 ? 'off' : 'on', { friendly_name: n }));
+  add('lock.front_door', 'locked', { friendly_name: 'Front Door Lock' });
+  add('media_player.sonos_one', 'playing', { friendly_name: 'Sonos One' });
+  add('media_player.living_room_tv', 'off', { friendly_name: 'Living Room TV' });
+  add('climate.heat_pump', 'heat', { friendly_name: 'Heat Pump', temperature: 21 });
+  add('cover.living_room_blinds', 'open', { friendly_name: 'Living Room Blinds' });
+  add('cover.bedroom_blinds', 'closed', { friendly_name: 'Bedroom Blinds' });
+  add('sensor.garden_weather_station_battery', 'unavailable', { friendly_name: 'Garden Weather Station Battery' }, 5 * H);
+  add('person.alex', 'home', { friendly_name: 'Alex' });
+  add('person.sam', 'not_home', { friendly_name: 'Sam' });
+  add('sun.sun', 'below_horizon', { friendly_name: 'Sun' });
+  add('weather.home', 'cloudy', { friendly_name: 'Home', temperature: 3 });
+
+  const calls = window.__wsCalls = [];
+  const tariff = { status: 'ready', revision: 3, tariff: null };
+  const hass = {
+    language: 'en', locale: { language: 'en', number_format: 'language', time_format: '24' },
+    themes: { darkMode: theme === 'dark' }, selectedTheme: null,
+    config: { time_zone: tz, version: '2026.12.1', currency: 'EUR', unit_system: { temperature: '°C' } },
+    user: { id: 'owner', name: 'Alex', is_admin: true, is_owner: true, is_active: true },
+    states, services: {}, entities: {}, devices: {}, areas: {},
+    connection: { connected: true, subscribeEvents: async () => () => {}, subscribeMessage: async () => () => {} },
+    callWS: async (m) => {
+      calls.push(m.type);
+      switch (m.type) {
+        case 'energy/get_prefs': return {
+          energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: 'sensor.grid_energy_import', stat_cost: 'sensor.grid_energy_cost' }], flow_to: [],
+            stat_energy_from: 'sensor.grid_energy_import', stat_cost: 'sensor.grid_energy_cost', name: 'Grid' }],
+          device_consumption: [
+            { stat_consumption: 'sensor.heat_pump_energy', name: 'Heat Pump' },
+            { stat_consumption: 'sensor.heat_pump_hot_water_energy', name: 'Hot Water Cylinder', included_in_stat: 'sensor.heat_pump_energy' },
+            { stat_consumption: 'sensor.ev_charger_energy', name: 'Garage EV Charger' },
+            { stat_consumption: 'sensor.kitchen_oven_energy', name: 'Kitchen Oven' },
+            { stat_consumption: 'sensor.dishwasher_energy', name: 'Dishwasher' },
+            { stat_consumption: 'sensor.washing_machine_energy', name: 'Washing Machine' },
+            { stat_consumption: 'sensor.living_room_media_energy', name: 'Living Room TV & Sonos' },
+            { stat_consumption: 'sensor.office_desk_energy', name: 'Office Desk' },
+            { stat_consumption: 'sensor.fridge_freezer_energy', name: 'Fridge Freezer' },
+          ] };
+        case 'energy/info': return { cost_sensors: {}, solar_forecast_domains: [] };
+        case 'recorder/get_statistics_metadata': return (m.statistic_ids || Object.keys(metadata)).filter(id => metadata[id]).map(id => metadata[id]);
+        case 'recorder/statistics_during_period': {
+          const start = new Date(m.start_time).getTime(), end = new Date(m.end_time).getTime(), out = {};
+          for (const id of m.statistic_ids) {
+            if (!series[id]) continue;
+            out[id] = [];
+            for (let t = start; t < end; t += H) out[id].push({ start: t, end: Math.min(end, t + H), change: Math.round(series[id](t) * 1000) / 1000 });
+          }
+          return out;
+        }
+        case 'ha_tools_email/feature_capabilities': return { status: 'ready', revision: 0, energy_model_schema: 'ha_tools.energy_report/1', capabilities: {
+          energy_analysis: { visible: true, read: true }, energy_tariff: { visible: true, read: true, execute: true },
+          energy_reports: { visible: true, read: true, execute: true }, log_reports: { visible: true, read: true, execute: true } } };
+        case 'ha_tools_email/energy_analysis': return window.__analysis(m);
+        case 'config_entries/get': return [{ entry_id: 'e1', domain: 'ha_tools_email', title: 'HA Tools Email', state: 'loaded' }];
+        default:
+          console.error('Unmocked WS ' + m.type);
+          throw { code: 'unknown_command', message: 'Unknown command.' };
+      }
+    },
+    callApi: async (method, path) => { console.error('Unmocked API ' + method + ' ' + path); return {}; },
+    callService: async () => ({}),
+    formatEntityState: (s) => s.state,
+  };
+
+
+  // ---- Calendar analysis DTO (schema 2), computed from the same hourly model ----
+  const OFF = '+01:00'; // Europe/Berlin in December
+  const pad = (n) => String(n).padStart(2, '0');
+  const isoUtc = (ms) => new Date(ms).toISOString().replace('.000Z', '+00:00');
+  const isoLocal = (ms) => { const d = new Date(ms + H); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:00:00${OFF}`; };
+  const hex = (seed) => { let o = ''; let x = seed; for (let i = 0; i < 64; i++) { x = (x * 1103515245 + 12345) >>> 0; o += (x >>> 16 & 15).toString(16); } return o; };
+  const RATE = { day: 0.32, night: 0.19 }, FIXED_MONTHLY = 12.4, FIXED_DAY = FIXED_MONTHLY / 31;
+  const zoneOf = (t) => night(localHour(t)) ? 'night' : 'day';
+  const meta = {
+    'sensor.heat_pump_energy': ['Heat Pump', 'utility_room', 'Utility Room', 'ground', 'Ground floor', null],
+    'sensor.heat_pump_hot_water_energy': ['Hot Water Cylinder', 'utility_room', 'Utility Room', 'ground', 'Ground floor', 'sensor.heat_pump_energy'],
+    'sensor.ev_charger_energy': ['Garage EV Charger', 'garage', 'Garage', 'ground', 'Ground floor', null],
+    'sensor.kitchen_oven_energy': ['Kitchen Oven', 'kitchen', 'Kitchen', 'ground', 'Ground floor', null],
+    'sensor.dishwasher_energy': ['Dishwasher', 'kitchen', 'Kitchen', 'ground', 'Ground floor', null],
+    'sensor.fridge_freezer_energy': ['Fridge Freezer', 'kitchen', 'Kitchen', 'ground', 'Ground floor', null],
+    'sensor.washing_machine_energy': ['Washing Machine', 'utility_room', 'Utility Room', 'ground', 'Ground floor', null],
+    'sensor.living_room_media_energy': ['Living Room TV & Sonos', 'living_room', 'Living Room', 'ground', 'Ground floor', null],
+    'sensor.office_desk_energy': ['Office Desk', 'office', 'Office', 'first', 'First floor', null],
+  };
+  const tariffRates = () => [{ version_id: 'v2026', valid_from: '2026-01-01', valid_to: null, validity_clock: 'civil', rate_semantics: 'components', currency: 'EUR', price_basis: 'gross',
+    fixed_monthly: { subscription: FIXED_MONTHLY, capacity: 0, distribution: 0, other: 0 }, legacy_combined_monthly: null, clock: { mode: 'civil' },
+    profile: { schema: 1, currency: 'EUR', timezone: tz, priceBasis: 'gross', defaultZone: 'day', clock: { mode: 'civil' },
+      zones: [{ id: 'day', energyRate: RATE.day, variableRate: 0, label: 'Day rate', classification: 'expensive' },
+              { id: 'night', energyRate: RATE.night, variableRate: 0, label: 'Night rate', classification: 'cheap' }],
+      rules: [{ zone: 'night', intervals: [{ from: '00:00', to: '06:00' }, { from: '22:00', to: '24:00' }] }] }, provenance: 'configured_valid_from' }];
+  const periodObj = (from, to) => ({ status: 'ready', reason: null, kind: 'day', start: isoUtc(from), end: isoUtc(to), local_start: isoLocal(from), local_end: isoLocal(to),
+    start_fold: 0, end_fold: 0, timezone: tz, hours: (to - from) / H, partial: false, calendar_end: isoUtc(to), calendar_local_end: isoLocal(to), calendar_hours: (to - from) / H,
+    recorder_hour_aligned: true, calendar_clamped: false, clamps: [] });
+  const dayKey = (from) => isoLocal(from).slice(0, 10);
+  const kw = (wh) => (wh / 1000).toFixed(3);
+  const cents = (wh, r) => Math.round(wh * r / 10); // Wh * EUR/kWh -> cents
+  const eur = (c) => (c / 100).toFixed(2);
+  const analyze = (from) => {
+    const to = from + 24 * H, hours = 24;
+    const bins = [], buckets = []; let wh = 0, cost = 0; const dev = {}, devCost = {}; let unmeasuredWh = 0, unmeasuredCost = 0;
+    const zone = { day: { wh: 0, c: 0, s: 0 }, night: { wh: 0, c: 0, s: 0 } }; let peak = null;
+    for (const id in meta) { dev[id] = 0; devCost[id] = 0; }
+    for (let t = from; t < to; t += H) {
+      const hw = hourWh(t), z = zoneOf(t), r = RATE[z], c = cents(hw.grid, r);
+      wh += hw.grid; zone[z].wh += hw.grid; zone[z].c += c; zone[z].s += 3600;
+      for (const id in meta) { dev[id] += hw.dev[id]; devCost[id] += hw.dev[id] * r / 10; }
+      unmeasuredWh += hw.base; unmeasuredCost += hw.base * r / 10;
+      if (!peak || hw.grid > peak.wh) peak = { t, wh: hw.grid };
+      buckets.push({ from: t, to: t + H, kwh: hw.grid / 1000 });
+      bins.push({ from: t, to: t + H, start: isoUtc(t), end: isoUtc(t + H), local_start: isoLocal(t), local_end: isoLocal(t + H), fold: 0, kwh: kw(hw.grid), recorded_kwh: kw(hw.grid), complete: true,
+        expected_seconds: 3600.0, measured_seconds: 3600.0, energy_cost: eur(c), variable_cost: '0.00', legacy_combined_cost: '0.00', usage_cost: eur(c),
+        known_costs: { energy_cost: eur(c), variable_cost: '0.00', legacy_combined_cost: '0.00' }, fixed_cost: null, total_cost: null, currency: 'EUR', price_basis: 'gross' });
+    }
+    cost = zone.day.c + zone.night.c;
+    const row = (w, c) => ({ kwh: kw(w), recorded_kwh: kw(w), measurement_complete: true, coverage: { observed_hours: hours, expected_hours: hours },
+      known_costs: { energy_cost: eur(c), variable_cost: '0.00', legacy_combined_cost: '0.00', usage_cost: eur(c) }, energy_cost: eur(c), variable_cost: '0.00', legacy_combined_cost: '0.00', usage_cost: eur(c) });
+    const devices = {}, areas = {}, floors = {};
+    for (const id in meta) {
+      const [name, area, areaName, floor, floorName, parent] = meta[id];
+      devCost[id] = Math.round(devCost[id]);
+      devices[id] = { ...row(dev[id], devCost[id]), name, area_id: area, area_name: areaName, floor_id: floor, floor_name: floorName, parent_id: parent, attribution: 'measured', measured_kwh: kw(dev[id]) };
+      if (parent) continue;
+      for (const [bag, key] of [[areas, area], [floors, floor]]) { bag[key] = bag[key] || { w: 0, c: 0 }; bag[key].w += dev[id]; bag[key].c += devCost[id]; }
+    }
+    let topC = 0; for (const key in areas) topC += areas[key].c;
+    for (const bag of [areas, floors]) for (const key in bag) bag[key] = row(bag[key].w, bag[key].c);
+    const fixedC = Math.round(FIXED_MONTHLY / 31 * 100), totalC = cost + fixedC;
+    const fees = { components: { subscription: eur(fixedC), capacity: '0.00', distribution: '0.00', other: '0.00', legacy_combined: '0.00' },
+      known_components: { subscription: eur(fixedC), capacity: '0.00', distribution: '0.00', other: '0.00', legacy_combined: '0.00' }, complete: true,
+      days: [{ day: dayKey(from), version_id: 'v2026', day_fraction: '1' }] };
+    const totalsCosts = { energy_cost: eur(cost), variable_cost: '0.00', legacy_combined_cost: '0.00', usage_cost: eur(cost), fixed_cost: eur(fixedC), total_cost: eur(totalC) };
+    const effective = (cost / 100 / (wh / 1000)).toFixed(4);
+    const zoneRow = (id, label) => ({ tariff_id: 'active', version_id: 'v2026', zone_id: id, label, complete: true, kwh: kw(zone[id].wh), recorded_kwh: kw(zone[id].wh),
+      measured_seconds: zone[id].s, energy_cost: eur(zone[id].c), variable_cost: '0.00', legacy_combined_cost: '0.00', usage_cost: eur(zone[id].c),
+      known_costs: { energy_cost: eur(zone[id].c), variable_cost: '0.00', legacy_combined_cost: '0.00' } });
+    const period_summary = {
+      window: { start: isoUtc(from), end: isoUtc(to), timezone: tz },
+      cheap_zone_share: { status: 'ready', reason: null, scope: 'complete_household_hours', classification_source: 'explicit_tariff_classification',
+        known_cheap_kwh: kw(zone.night.wh), classified_kwh: kw(wh), total_kwh: kw(wh), ratio: (zone.night.wh / wh).toFixed(4) },
+      peak_hour: { status: 'ready', reason: null, scope: 'complete_household_hours', id: peak.t + ':' + (peak.t + H), from: peak.t, to: peak.t + H, start: isoUtc(peak.t), end: isoUtc(peak.t + H),
+        local_start: isoLocal(peak.t), local_end: isoLocal(peak.t + H), fold: 0, end_fold: 0, tied_count: 1, kwh: kw(peak.wh) },
+      zone_breakdown: { status: 'ready', reason: null, scope: 'complete_household_hours', fixed_fee_scope: 'household_period_only', reconciles_recorded_kwh: true, reconciles_known_costs: true,
+        currency: 'EUR', price_basis: 'gross', zones: [zoneRow('day', 'Day rate'), zoneRow('night', 'Night rate')],
+        unattributed: { recorded_kwh: null, measured_seconds: 0, missing_seconds: 0, known_costs: { energy_cost: null, variable_cost: null, legacy_combined_cost: null }, reasons: [] } },
+    };
+    return {
+      from, to, wh, cost, fixedC, dev, devCost, unmeasuredWh, unmeasuredCost: cost - topC, bins,
+      dto: {
+        schema: 2, generated_at: isoUtc(now.getTime()),
+        context: { entry_id: 'ha_tools_email_home', tariff_revision: 3, registry_revision: 7, measurement_timezone: tz, source_signature: hex(1), calculator_version: 'energy_analysis_v2_1',
+          grid_source_signature: hex(2), service_generation: hex(3).slice(0, 32), feature_access_revision: 0, period_kind: 'day', period_signature: hex(from % 9973), period_anchor: dayKey(from),
+          comparison_kind: 'previous', comparison_signature: hex(5), normalization_signature: hex(6) },
+        active_tariff_id: 'active', period: periodObj(from, to),
+        coverage: { complete: true, ratio: 1.0, expected_source_seconds: 86400, measured_source_seconds: 86400 },
+        status: 'ready', pricing_status: 'ready',
+        totals: { ...totalsCosts, effective_price: effective, currency: 'EUR', price_basis: 'gross', kwh: kw(wh), recorded_household_kwh: kw(wh),
+          measurement_complete: true, pricing_complete: true, components_complete: true, known_costs: { energy_cost: eur(cost), variable_cost: '0.00', legacy_combined_cost: '0.00' } },
+        measurement_fingerprint: hex(from % 7919),
+        buckets,
+        alternatives: [{ tariff_id: 'active', tariff_name: 'Day/night tariff', origin: { kind: 'user', reference: null }, measurement_fingerprint: hex(from % 7919), currency: 'EUR', price_basis: 'gross',
+          timezone: tz, measurement_complete: true, pricing_complete: true, components_complete: true, compatible: true, kwh: kw(wh), ...totalsCosts, effective_price: effective,
+          known_costs: { energy_cost: eur(cost), variable_cost: '0.00', legacy_combined_cost: '0.00' }, issues: [], comparable: true, delta_cost: '0.00', comparison_reason: null }],
+        rates: tariffRates(), fees,
+        rounding: { quantum: '0.01', mode: 'ROUND_HALF_UP', stage: 'component_period_totals_then_sum', row_costs: 'unrounded_decimal', partial_day: 'overlap_seconds/actual_local_day_seconds' },
+        issues: [],
+        chart: { status: 'ready', reason: null, timezone: tz, grain: 'hour', fixed_fee_scope: 'household_period_only', coverage_kind: 'complete_household_hours', bins },
+        period_summary,
+        groups: { revision: 7, captured_at: isoUtc(now.getTime()), membership_mode: 'current_snapshot', floor_supported: true, registry_revision: 7, energy_domain: 'grid_import', partition_complete: true,
+          devices, areas, floors, unassigned: { ...row(0, 0), coverage: { observed_hours: 0, expected_hours: 0 } }, unmeasured: row(unmeasuredWh, cost - topC), currency: 'EUR', price_basis: 'gross', issues: [],
+          rounding: { quantum: '0.01', mode: 'partition_components_largest_remainder' }, domain_provenance: 'ha_energy_grid_only_configuration' },
+        snapshot_id: hex(from % 6007),
+      },
+    };
+  };
+  // Comparison rows take Wh and cents.
+  const cmpCosts = (c) => ({ energy_cost: eur(c), variable_cost: '0.00', legacy_combined_cost: '0.00', usage_cost: eur(c),
+    known_costs: { energy_cost: eur(c), variable_cost: '0.00', legacy_combined_cost: '0.00' }, mask_source_seconds: 86400,
+    priced_source_seconds: { energy_cost: 86400, variable_cost: 86400, legacy_combined_cost: 86400, usage_cost: 86400 }, pricing_complete: true, compatible: true, currency: 'EUR',
+    price_basis: 'gross', rate_semantics: ['components'], issues: [] });
+  const pct = (c, b) => b > 0 ? Math.round((c - b) / b * 10000) / 100 : null;
+  const cmpRow = (cw, cc, bw, bc) => ({ status: 'ready', reason: null, comparison_scope: 'common_measurements', current_kwh: kw(cw), baseline_kwh: kw(bw), own_current_kwh: kw(cw),
+    own_baseline_kwh: kw(bw), full_current_kwh: kw(cw), full_baseline_kwh: kw(bw), delta_kwh: kw(cw - bw), percent: pct(cw, bw),
+    coverage: { current: 1.0, baseline: 1.0, common_current: 1.0, common_baseline: 1.0, expected_current_seconds: 86400, expected_baseline_seconds: 86400, measured_current_seconds: 86400,
+      measured_baseline_seconds: 86400, common_group_seconds: 86400 },
+    delta_energy_cost: eur(cc - bc), delta_variable_cost: '0.00', delta_legacy_combined_cost: '0.00', delta_usage_cost: eur(cc - bc), delta_fixed_cost: null,
+    costs: { current: cmpCosts(cc), baseline: cmpCosts(bc), status: 'ready', comparison_scope: 'common_measurements', reason: null, delta_cost: eur(cc - bc), delta_fixed_cost: null } });
+  window.__analysis = async () => {
+    // Most recent complete local day (yesterday) compared with the day before it.
+    const todayLocalMidnight = Date.parse(isoLocal(now.getTime()).slice(0, 10) + 'T00:00:00' + OFF);
+    const cur = analyze(todayLocalMidnight - 24 * H), base = analyze(todayLocalMidnight - 48 * H);
+    const dto = cur.dto, bd = base.dto;
+    const sum = (a, idx, field) => { const out = {}; for (const id in meta) { if (meta[id][5]) continue; const g = meta[id][idx]; out[g] = (out[g] || 0) + a[field][id]; } return out; };
+    const gc = { devices: {}, areas: {}, floors: {} };
+    for (const id in meta) gc.devices[id] = cmpRow(cur.dev[id], cur.devCost[id], base.dev[id], base.devCost[id]);
+    for (const [bag, idx] of [['areas', 1], ['floors', 3]]) { const cw = sum(cur, idx, 'dev'), bw = sum(base, idx, 'dev'), cc = sum(cur, idx, 'devCost'), bc = sum(base, idx, 'devCost');
+      for (const g in cw) gc[bag][g] = cmpRow(cw[g], cc[g], bw[g], bc[g]); }
+    const markers = cur.bins.map((bin, i) => ({ status: 'ready', reason: null, mapping: 'calendar_frame_bijection', current_from: bin.start, current_to: bin.end,
+      baseline_from: base.bins[i].start, baseline_to: base.bins[i].end, current_kwh: bin.kwh, baseline_kwh: base.bins[i].kwh,
+      expected_current_source_seconds: 3600, selected_current_source_seconds: 3600, expected_baseline_source_seconds: 3600, selected_baseline_source_seconds: 3600 }));
+    dto.comparisons = { previous: {
+      status: 'ready', reason: null, current_kwh: cur.wh / 1000, baseline_kwh: base.wh / 1000, delta_kwh: (cur.wh - base.wh) / 1000,
+      percent: pct(cur.wh, base.wh), full_current_kwh: cur.wh / 1000, full_baseline_kwh: base.wh / 1000,
+      coverage: { current: 1.0, baseline: 1.0, common_current: 1.0, common_baseline: 1.0, expected_current_seconds: 86400, expected_baseline_seconds: 86400,
+        measured_current_seconds: 86400, measured_baseline_seconds: 86400, common_source_seconds: 86400 },
+      comparison_scope: 'calendar_totals',
+      chart: { status: 'ready', reason: null, grain: 'hour', timezone: tz, coverage_kind: 'selected_household_comparison_mask', fixed_fee_scope: 'household_period_only',
+        reconciles_comparison_energy: true, comparison_scope: 'calendar_totals', markers },
+      costs: { comparison_scope: 'calendar_totals', metric: 'usage_cost',
+        current: { ...cmpCosts(cur.cost), fixed_scope: 'household_period', fixed_cost: eur(cur.fixedC), fees: dto.fees, total_cost: eur(cur.cost + cur.fixedC), effective_price: dto.totals.effective_price },
+        baseline: { ...cmpCosts(base.cost), fixed_scope: 'household_period', fixed_cost: eur(base.fixedC), fees: bd.fees, total_cost: eur(base.cost + base.fixedC), effective_price: bd.totals.effective_price },
+        status: 'ready', reason: null, delta_cost: eur(cur.cost - base.cost), percent: String(pct(cur.cost, base.cost)), delta_total_cost: eur(cur.cost - base.cost), rounding: dto.rounding },
+      baseline_kind: 'previous', baseline_periods: [bd.period],
+      baseline_analysis: { schema: 2, generated_at: bd.generated_at, context: { entry_id: bd.context.entry_id, tariff_revision: 3, registry_revision: 7, measurement_timezone: tz,
+          source_signature: bd.context.source_signature, calculator_version: 'energy_analysis_v2_1', grid_source_signature: bd.context.grid_source_signature },
+        period: bd.period, coverage: bd.coverage, status: 'ready', pricing_status: 'ready', totals: bd.totals, groups: bd.groups, chart: bd.chart, rates: bd.rates, fees: bd.fees,
+        rounding: bd.rounding, active_tariff_id: 'active', measurement_fingerprint: bd.measurement_fingerprint, snapshot_id: bd.snapshot_id },
+      groups: { membership_mode: 'current_snapshot', membership_as_of: isoUtc(now.getTime()), registry_revision: 7, energy_domain: 'grid_import', reconciles_household_delta: false,
+        attribution_label: 'current_registry_assignments', currency: 'EUR', price_basis: 'gross', ...gc,
+        unassigned: { status: 'ready', reason: null, comparison_scope: 'per_group_calendar_totals', current_kwh: '0', baseline_kwh: '0', delta_kwh: '0', percent: null,
+          coverage: { current: { observed_hours: 0, expected_hours: 0 }, baseline: { observed_hours: 0, expected_hours: 0 } }, delta_energy_cost: '0.00', delta_variable_cost: '0.00',
+          delta_legacy_combined_cost: '0.00', delta_usage_cost: '0.00', delta_fixed_cost: null },
+        unmeasured: cmpRow(cur.unmeasuredWh, cur.unmeasuredCost, base.unmeasuredWh, base.unmeasuredCost),
+        reconciles_household_cost_delta: false } } };
+    return dto;
+  };
+  const card = document.getElementById('card');
+  card.style.width = width + 'px';
+  card._now = () => new Date(now.getTime());
+  card._refreshThrottleMs = 0;
+  card.setConfig({ type: 'custom:ha-smart-reports', title: 'Smart Reports', show_support: false, compare_previous_period: true,
+    energy_source_mode: 'dashboard', default_tab: params.get('tab') || 'energy' });
+  card.hass = hass;
+})();
+</script>
+</body>
+</html>

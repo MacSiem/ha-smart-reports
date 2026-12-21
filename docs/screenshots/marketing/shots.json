@@ -1,0 +1,11 @@
+{"root":"/private/tmp/claude-501/s/313991504018/scratchpad/shots/render/ha-smart-reports-v4.4.2","out":"/Volumes/Samsung_SSD/dev/repos/ha-smart-reports-shots-20261221/docs/screenshots/marketing","dpr":2,
+ "forbid":["QA ","QA_","Synthetic","synthetic","Demo","demo","Test","Lorem","placeholder","qa_"],
+ "shots":[
+  {"file":"01-calendar-analysis-light.png","url":"/docs/screenshots/marketing/harness.html?theme=light&width=640","width":640,"selector":"ha-smart-reports","wait":3000,"maxHeight":1145,
+   "actions":[{"click":"ha-smart-reports >>> [data-smart-analysis=\"calendar\"]","after":2500}]},
+  {"file":"02-rates-and-costs-light.png","url":"/docs/screenshots/marketing/harness.html?theme=light&width=640","width":640,"selector":"ha-smart-reports","wait":3000,"maxHeight":1468,
+   "actions":[{"click":"ha-smart-reports >>> [data-smart-analysis=\"calendar\"]","after":2500},{"click":"ha-smart-reports >>> [data-analysis-action=\"section\"][data-analysis-value=\"rates\"]","after":1500}]},
+  {"file":"03-day-comparison-dark.png","url":"/docs/screenshots/marketing/harness.html?theme=dark&width=640","width":640,"selector":"ha-smart-reports","wait":3000,"maxHeight":1470,
+   "actions":[{"click":"ha-smart-reports >>> [data-smart-analysis=\"calendar\"]","after":2500},{"click":"ha-smart-reports >>> [data-analysis-action=\"section\"][data-analysis-value=\"comparison\"]","after":1500}]},
+  {"file":"04-weekly-devices-light.png","url":"/docs/screenshots/marketing/harness.html?theme=light&width=480","width":480,"selector":"ha-smart-reports","wait":3000,"maxHeight":1252}
+ ]}
