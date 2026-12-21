@@ -4,6 +4,16 @@
 
 ![Smart Reports — daily summaries of your home](banner.png)
 
+
+<!-- marketing-gallery -->
+<p align="center">
+  <a href="docs/screenshots/marketing/showcase-01.jpg"><img src="docs/screenshots/marketing/showcase-01-800.jpg" alt="Any day, explained" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-02.jpg"><img src="docs/screenshots/marketing/showcase-02-800.jpg" alt="Know what each kWh costs" width="400"></a><br>
+  <a href="docs/screenshots/marketing/showcase-03.jpg"><img src="docs/screenshots/marketing/showcase-03-800.jpg" alt="Compare two days" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-04.jpg"><img src="docs/screenshots/marketing/showcase-04-800.jpg" alt="Weekly report by device" width="400"></a>
+</p>
+<!-- /marketing-gallery -->
+
 Smart Reports is a Lovelace card with three focused views:
 
 - historical energy and cost reporting from Home Assistant Recorder statistics;
