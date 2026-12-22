@@ -1,4 +1,4 @@
-{"root":"/private/tmp/claude-501/s/313991504018/scratchpad/shots/render/ha-smart-reports-v4.4.2","out":"/Volumes/Samsung_SSD/dev/repos/ha-smart-reports-shots-20261221/docs/screenshots/marketing","dpr":2,
+{"root":"<root>","out":"docs/screenshots/marketing","dpr":2,
  "forbid":["QA ","QA_","Synthetic","synthetic","Demo","demo","Test","Lorem","placeholder","qa_"],
  "shots":[
   {"file":"01-calendar-analysis-light.png","url":"/docs/screenshots/marketing/harness.html?theme=light&width=640","width":640,"selector":"ha-smart-reports","wait":3000,"maxHeight":1145,
