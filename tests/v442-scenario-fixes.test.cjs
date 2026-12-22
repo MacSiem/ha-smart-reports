@@ -94,7 +94,7 @@ test('SR-7: a selected statistic without metadata is named, not reported as a re
 test('SR-7: a real recorder failure keeps the recorder message', async () => {
   const hass = makeHass({ errors: { 'recorder/get_statistics_metadata': Object.assign(new Error('Unknown command.'), { code: 'unknown_command' }) } });
   const { card, dom } = await mountCard({ hass, config: explicitConfig() });
-  try { assert.match(card.shadowRoot.textContent, /Recorder statistics are unavailable on this Home Assistant instance\./); } finally { card.remove(); dom.window.close(); }
+  try { assert.match(card.shadowRoot.textContent, /Home Assistant does not provide energy history\./); } finally { card.remove(); dom.window.close(); }
 });
 
 test('SR-6: a household account the recorder refuses sees the access message, never a measured 0.00', async () => {
@@ -105,7 +105,7 @@ test('SR-6: a household account the recorder refuses sees the access message, ne
     try {
       assert.equal(card._energyViewState.status, 'permission_denied');
       const text = card.shadowRoot.textContent;
-      assert.match(text, /Your account cannot read the selected statistics\./);
+      assert.match(text, /Your account has no access to the energy data\./);
       assert.doesNotMatch(text, /0\.00 PLN|Partial history/);
     } finally { card.remove(); dom.window.close(); }
   }

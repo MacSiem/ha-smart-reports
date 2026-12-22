@@ -24,7 +24,9 @@ const TEXT=[['Configure Energy Dashboard or select explicit statistics.','Energy
  ['<span class="status-ready">ready</span>','<span class="status-ready">complete</span>'],
  // Plain wording of the comparison checkbox.
  ['<span>Compare previous local-calendar period</span>','<span>Compare with the previous period</span>'],['<span>Porównaj poprzedni okres kalendarza lokalnego</span>','<span>Porównaj z poprzednim okresem</span>'],['<ul aria-label="Największe zmierzone zmiany"></ul>','']];
-const kitText=html=>TEXT.reduce((out,[from,to])=>out.split(from).join(to),html);
+// 4.4.3: plainer wording. The list of changed texts is the only other reviewed difference; layout and numbers stay.
+const WORDING=require('./fixtures/v443-texts.json').filter(([from])=>from.includes(' ')||from==='Recorder-backed').sort((a,b)=>b[0].length-a[0].length);
+const kitText=html=>[...TEXT,...WORDING].reduce((out,[from,to])=>out.split(from).join(to),html);
 
 test('cards without variant render byte for byte as 4.4.0 (DOM, grid and card size); CSS lost only the listed dead rules',async()=>{
  const now=await renderNoVariant(SOURCE_PATH);

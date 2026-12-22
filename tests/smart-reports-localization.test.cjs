@@ -78,14 +78,14 @@ test('ordinary hass changes repaint the selected view immediately and keep expor
 });
 
 const states = [
-  ['idle', 'Loading recorder statistics…', 'Wczytywanie statystyk rejestratora…'],
-  ['loading', 'Loading recorder statistics…', 'Wczytywanie statystyk rejestratora…'],
+  ['idle', 'Loading energy history…', 'Wczytywanie historii energii…'],
+  ['loading', 'Loading energy history…', 'Wczytywanie historii energii…'],
   ['not_configured', 'Energy is not configured. Set it up in Settings → Dashboards → Energy, or choose statistics in the card editor.', 'Energia nie jest skonfigurowana. Skonfiguruj ją w Ustawieniach → Panele → Energia albo wybierz statystyki w edytorze karty.'],
-  ['unsupported', 'Recorder statistics are unavailable on this Home Assistant instance.', 'Statystyki rejestratora są niedostępne w tej instancji Home Assistant.'],
-  ['permission_denied', 'Your account cannot read the selected statistics.', 'Twoje konto nie może odczytać wybranych statystyk.'],
+  ['unsupported', 'Home Assistant does not provide energy history.', 'Home Assistant nie udostępnia historii energii.'],
+  ['permission_denied', 'Your account has no access to the energy data.', 'Twoje konto nie ma dostępu do danych o energii.'],
   ['error', 'Couldn’t load energy statistics.', 'Nie udało się wczytać statystyk energii.'],
-  ['no_data', 'No recorded energy change in this period.', 'Brak zarejestrowanych zmian energii w tym okresie.'],
-  ['partial', 'Partial history — recorded values only.', 'Niepełna historia — tylko zarejestrowane wartości.'],
+  ['no_data', 'No energy readings in this period.', 'Brak odczytów energii w tym okresie.'],
+  ['partial', 'Some readings are missing — only saved values are shown.', 'Brakuje części odczytów — widać tylko zapisane wartości.'],
 ];
 for (const language of ['pl', 'en']) for (const [status, english, polish] of states) {
   test(`${status} state is rendered in ${language} without translating data`, () => {
@@ -117,11 +117,11 @@ test('automation empty view, known warning codes, and settings follow HA languag
     assert.match(card.shadowRoot.getElementById('content').textContent, /Brak dostępnych encji automatyzacji/);
     card._activeTab = 'energy';
     card._setEnergyViewState({ status: 'partial', total: {}, cost: {}, devices: [{ statistic_id: 'sensor.UserEnergy', label: 'User Energy', status: 'unsupported' }], total_sources: [{ statistic_id: 'sensor.UserEnergy', label: 'User Energy', status: 'partial', reason: 'incomplete_coverage' }], warnings: ['nested_parent_missing', 'opaque provider warning', 'included_in_stat is only valid for device sources: sensor.UserEnergy'] });
-    assert.match(card.shadowRoot.getElementById('content').textContent, /User Energy.*nieobsługiwane.*częściowe: niepełne pokrycie okresu.*brak nadrzędnego źródła urządzenia.*opaque provider warning/);
+    assert.match(card.shadowRoot.getElementById('content').textContent, /User Energy.*nieobsługiwane.*częściowe: brakuje części odczytów.*brak nadrzędnego źródła urządzenia.*opaque provider warning/);
     assert.match(card.shadowRoot.getElementById('content').textContent, /included_in_stat jest dozwolone tylko dla źródeł urządzeń: sensor.UserEnergy/);
     const editor = dom.window.document.createElement('ha-smart-reports-editor');
     editor.setConfig({ title: 'User Energy', currency: 'PLN' }); editor.hass = hass;
-    assert.deepEqual(Array.from(editor.shadowRoot.querySelectorAll('label'), node => Array.from(node.childNodes).find(child => child.nodeType === 3)?.textContent || ''), ['Tytuł', 'Waluta', 'Tryb źródeł', 'Otwórz raport', 'Widok', 'Początkowy raport', 'Identyfikatory statystyk zużycia', 'Identyfikatory statystyk urządzeń', 'Identyfikatory statystyk kosztów', 'Tryb kosztu', 'Stała stawka za kWh', 'Pokaż pomoc']);
+    assert.deepEqual(Array.from(editor.shadowRoot.querySelectorAll('label'), node => Array.from(node.childNodes).find(child => child.nodeType === 3)?.textContent || ''), ['Tytuł', 'Waluta', 'Skąd pochodzą dane', 'Otwórz raport', 'Widok', 'Początkowy raport', 'Liczniki zużycia (identyfikatory statystyk)', 'Liczniki urządzeń (identyfikatory statystyk)', 'Zapisane koszty (identyfikatory statystyk)', 'Jak liczyć koszt', 'Stała stawka za kWh', 'Pokaż pomoc']);
     assert.equal(editor.shadowRoot.getElementById('cf_title').value, 'User Energy');
     let changed;
     editor.addEventListener('config-changed', event => { changed = event.detail.config; });
@@ -129,7 +129,7 @@ test('automation empty view, known warning codes, and settings follow HA languag
     editor.shadowRoot.getElementById('cf_title').dispatchEvent(new dom.window.Event('input'));
     assert.equal(changed.title, 'Edited title'); assert.equal(changed.currency, 'PLN');
     hass.language = 'en'; editor.hass = hass;
-    assert.deepEqual(Array.from(editor.shadowRoot.querySelectorAll('label'), node => Array.from(node.childNodes).find(child => child.nodeType === 3)?.textContent || ''), ['Title', 'Currency', 'Source mode', 'Open report in', 'View', 'Initial report', 'Total statistic IDs', 'Device statistic IDs', 'Cost statistic IDs', 'Cost mode', 'Flat rate per kWh', 'Show help']);
+    assert.deepEqual(Array.from(editor.shadowRoot.querySelectorAll('label'), node => Array.from(node.childNodes).find(child => child.nodeType === 3)?.textContent || ''), ['Title', 'Currency', 'Where the data comes from', 'Open report in', 'View', 'Initial report', 'Consumption meters (statistic IDs)', 'Device meters (statistic IDs)', 'Saved costs (statistic IDs)', 'How the cost is calculated', 'Flat rate per kWh', 'Show help']);
     assert.equal(editor.shadowRoot.getElementById('cf_title').value, 'Edited title');
   } finally { dom.window.close(); }
 });

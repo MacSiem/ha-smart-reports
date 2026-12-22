@@ -146,7 +146,7 @@ for(const scenario of ['partial','unmatched','zero','missing'])test(`calendar kn
   return d;});try{await h.open();const r=h.card.shadowRoot,tiles=r.querySelector('.analysis-tiles'),text=tiles.textContent;
   assert.match(text,/Known source readings/);assert.match(text,/Known readings cost/);
   if(scenario==='partial'){assert.match(text,/2[,.\s]?064/);assert.match(tiles.querySelectorAll('.analysis-tile')[1].textContent,/1[,.\s]?032/);assert.doesNotMatch(tiles.querySelectorAll('.analysis-tile')[1].textContent,/1[,.\s]?052/);assert.match(text,/Matched readings/);assert.match(text,/100%/);}
-  if(scenario==='unmatched')assert.match(text,/No comparable baseline/);
+  if(scenario==='unmatched')assert.match(text,/Nothing to compare with/);
   if(scenario==='zero')assert.match(text,/0(?:\.0)? kWh/);
   if(scenario==='missing')assert.match(text,/No data/);
   const flow=r.querySelector('[data-analysis-flow]');if(flow)assert.doesNotMatch(flow.textContent,/2[,.\s]?064/);

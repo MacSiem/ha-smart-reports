@@ -259,7 +259,7 @@ test('incomplete previous coverage puts an explicit reason next to the headline 
  const f=await fixture({alter:(m,data)=>{if(Date.parse(m.start_time)<Date.parse('2026-08-24T00:00:00Z'))for(const rows of Object.values(data))rows.pop();return data;}});
  try{
   const metric=[...f.card.shadowRoot.querySelectorAll('.metric')].find(e=>e.querySelector('.metric-label')?.textContent==='Grid import');
-  assert.match(metric.textContent,/Previous period/);assert.match(metric.textContent,/incomplete|Incomplete/);assert.equal(metric.textContent.includes('%'),false);
+  assert.match(metric.textContent,/Previous period/);assert.match(metric.textContent,/Some readings are missing/);assert.equal(metric.textContent.includes('%'),false);
  }finally{f.close();}
 });
 

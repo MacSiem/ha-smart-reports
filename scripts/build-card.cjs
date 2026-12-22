@@ -19,6 +19,17 @@ const root = path.resolve(__dirname, '..');
 const SOURCE = path.join(root, 'src', 'ha-smart-reports.js');
 const TARGET = path.join(root, 'ha-smart-reports.js');
 const ESBUILD_VERSION = '0.25.12';
+// 4.4.3: helpers of the shared blocks that this card never calls. The readable source keeps the blocks
+// equal to shared/*; the served file leaves these out. A helper that gets a caller stops the build.
+const UNUSED = ['energyTariffProfileV3'];
+
+function withoutUnused(source) {
+  return UNUSED.reduce((text, name) => {
+    const start = text.indexOf(`\nfunction ${name}(`), end = text.indexOf('\n}\n', start);
+    if (start < 0 || end < 0 || text.split(new RegExp(`\\b${name}\\b`)).length !== 2) throw new Error(`${name} is missing or used: update UNUSED in scripts/build-card.cjs`);
+    return text.slice(0, start) + text.slice(end + 2);
+  }, source);
+}
 
 function build() {
   if (esbuild.version !== ESBUILD_VERSION) throw new Error(`esbuild ${esbuild.version} found, ${ESBUILD_VERSION} pinned (a different version can emit different bytes)`);
@@ -26,7 +37,7 @@ function build() {
   const version = source.match(/^  const SMART_REPORTS_VERSION = '(\d+\.\d+\.\d+)';$/m)?.[1];
   if (!version) throw new Error('src/ha-smart-reports.js has no SMART_REPORTS_VERSION');
   if (source.match(/^ \* Version: (\S+)$/m)?.[1] !== version) throw new Error('the source banner names another version');
-  const { code } = esbuild.transformSync(source, {
+  const { code } = esbuild.transformSync(withoutUnused(source), {
     loader: 'js', charset: 'utf8', legalComments: 'none',
     minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: true, keepNames: true,
   });

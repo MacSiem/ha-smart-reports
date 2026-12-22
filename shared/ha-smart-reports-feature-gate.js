@@ -41,7 +41,7 @@ function createSmartCalendarAccessV53({card,guard,onChange=()=>{},onInvalidate=(
    // ACK first, then reconfirm the current actor's grants. Control events contain no report data.
    if(!ack){if(!await subscribe(e)||!current(e))return;grant=envelope(await guard.call(token,{type:'ha_tools_email/feature_capabilities'}));if(!current(e))return;}
    view=grant;emit();
-  }catch(error){if(current(e)){view={status:error?.code==='unknown_command'?'unsupported':['unauthorized','not_allowed'].includes(error?.code)?'denied':'error',code:error?.code,revision:null,analysis:null};onInvalidate();emit();}}
+  }catch(error){if(current(e)){view={status:error?.code==='unknown_command'?'unsupported':['401','403','unauthorized','not_allowed','forbidden'].includes(String(error?.code).toLowerCase())?'denied':'error',code:error?.code,revision:null,analysis:null};onInvalidate();emit();}}
   finally{if(raw===lane)raw=null;if(pending)void pump();}
  }
  function start(){if(!enabled){enabled=true;authority=guard.subscribe(()=>{if(enabled)observe();});wire=guard.subscribeWire(()=>{if(enabled)void pump();});}observe();if(pending)void pump();}
