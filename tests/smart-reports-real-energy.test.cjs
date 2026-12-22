@@ -149,7 +149,7 @@ test('empty Today retains the local window and explains the first completed hour
     await card._loadEnergy();
     assert.equal(card._energyViewState.status, 'no_data');
     assert.ok(card.shadowRoot.querySelector('.report-context'));
-    assert.match(card.shadowRoot.textContent, /completed hour|recorder samples/);
+    assert.match(card.shadowRoot.textContent, /completed hour|readings are missing/);
     assert.equal(card._buildExportDocument().energy.total.value, null);
   } finally { card.remove(); dom.window.close(); }
 });
