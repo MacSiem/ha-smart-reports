@@ -237,8 +237,7 @@ full report totals and comparison remain available in expandable details below
 the results. Costs shows the cost samples and their
 own time range. Switching views does not request statistics again.
 
-Daily bars use local calendar dates, including DST days. Striped days have
-incomplete history; empty days are not measured zero. Device values may have
+Daily bars use local calendar dates, including DST days. Striped days have missing readings; empty days have none, which does not mean zero use. Device values may have
 different coverage, and nested devices remain included in their parent.
 
 Each daily history, cost evidence and previous-period comparison has Chart and
@@ -267,7 +266,7 @@ ranking, preserves parent relationships and leaves report totals unchanged.
 Clear restores the full ranking. Exports include all devices in the snapshot,
 including those hidden by search.
 
-The visual editor offers Energy Dashboard or Explicit statistics and separate
+The visual editor offers Energy Dashboard or Selected statistics and separate
 total/device/cost IDs. Existing labels and parent relationships remain intact
 when their IDs remain selected. Advanced relationships and a flat-rate estimate
 can also be declared in YAML. Names come from configured labels, HA friendly
@@ -345,6 +344,9 @@ responses are shown explicitly, and saving requires a confirmed settings
 readback. Dashboard card YAML remains separate from saved tariff settings.
 
 ## Access and household users
+
+When Home Assistant refuses the data to an account, the card says **Your account has no access to the energy
+data** and whom to ask, in every size, and shows no energy, cost or sum.
 
 Selected statistics use Home Assistant's Recorder permissions. The
 `show_energy`, `show_automations` and `show_system` options control presentation;
@@ -458,7 +460,7 @@ When upgrading, use the update offered by HACS and reload your browser to load t
 
 ### Compatibility
 
-Requires Home Assistant **2024.4.1** or newer. That is the oldest version HACS 2 installs on, and Smart Reports 4.4.2 is installed through HACS and checked on a fresh Home Assistant 2024.4.1 as well as on the current release. 2024.1.0 cannot be checked the same way, so it is no longer claimed.
+Requires Home Assistant **2024.4.1** or newer. That is the oldest version HACS 2 installs on, and Smart Reports 4.4.2 was installed through HACS and checked on a fresh Home Assistant 2024.4.1 as well as on the current release. Smart Reports 4.4.3 uses the same Home Assistant functions. 2024.1.0 cannot be checked the same way, so it is no longer claimed.
 
 Dashboard source selection uses `energy/get_prefs`; explicit selection works from configured statistic IDs without Energy Dashboard discovery. Recorder reads use `recorder/get_statistics_metadata` and `recorder/statistics_during_period` with `period: hour` and `types: [change]`. All these commands and request fields exist in Core 2024.4.1. Older metadata uses `unit_of_measurement`; newer `statistics_unit_of_measurement` is optional. Unit class, source labels and nested-device relationships are used when present, with documented fallbacks otherwise.
 

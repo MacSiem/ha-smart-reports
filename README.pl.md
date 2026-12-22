@@ -51,7 +51,7 @@ Wszystkie daty odnoszą się do strefy czasowej HA pokazanej w raporcie. Począt
 
 Dla zakończonego okresu kalendarzowego koniec wypada na początku następnego okresu. Bieżący okres kończy się na ostatniej zakończonej godzinie. Porównanie części bieżącego okresu wyrównuje odpowiednią lokalną granicę. Rok wcześniej dla tygodnia oznacza odpowiadający tydzień ISO poprzedniego roku ISO; brak takiego tygodnia pozostawia odniesienie niedostępne. W widoku Rok oba dostępne odniesienia prowadzą do poprzedniego roku kalendarzowego. Zawsze sprawdzaj podane daty.
 
-W Recorderze porównanie włączasz kontrolką **Porównaj poprzedni okres kalendarza lokalnego** lub `compare_previous_period: true`. Nazwa kontrolki nie zmienia 7 dni w tydzień ani 30 dni w miesiąc kalendarzowy. Te zakresy nie są też zawsze równe dokładnie 168 i 720 godzinom. Brak wymaganych pomiarów pozostaje brakiem danych; zerowa baza nie daje procentu. Procent w Recorderze wymaga dodatniej bazy. Energia i koszt mogą mieć różną dostępność porównania. Dzisiejsza stała stawka nie tworzy historycznego porównania kosztu.
+W Recorderze porównanie włączasz kontrolką **Porównaj z poprzednim okresem** lub `compare_previous_period: true`. Nazwa kontrolki nie zmienia 7 dni w tydzień ani 30 dni w miesiąc kalendarzowy. Te zakresy nie są też zawsze równe dokładnie 168 i 720 godzinom. Brak wymaganych pomiarów pozostaje brakiem danych; zerowa baza nie daje procentu. Procent w Recorderze wymaga dodatniej bazy. Energia i koszt mogą mieć różną dostępność porównania. Dzisiejsza stała stawka nie tworzy historycznego porównania kosztu.
 
 ## Ręcznie wskazane źródła
 
@@ -108,9 +108,9 @@ To konfiguracja istniejącego wariantu. Przy `tap_target: full` pełny raport ot
 | Otwórz raport / Open report in | `tap_target` | `full`, `panel`, `more-info`, `navigate` | `full` |
 | Widok / View | `variant` | brak (dotychczasowy układ) / none (earlier layout), `full`, `compact`, `tile`, `button` | `full`; wybierak/picker: `compact` |
 | Początkowy raport / Initial report | `default_tab` | `energy`, `automations`, `system` | `energy` |
-| Identyfikatory statystyk zużycia / Total statistic IDs | `energy_total_statistics` | Lista identyfikatorów / ID list | `[]` |
-| Identyfikatory statystyk urządzeń / Device statistic IDs | `energy_device_statistics` | Lista ID lub obiektów / ID or object list | `[]` |
-| Identyfikatory statystyk kosztów / Cost statistic IDs | `energy_cost_statistics` | Lista identyfikatorów / ID list | `[]` |
+| Liczniki zużycia (identyfikatory statystyk) / Consumption meters (statistic IDs) | `energy_total_statistics` | Lista identyfikatorów / ID list | `[]` |
+| Liczniki urządzeń (identyfikatory statystyk) / Device meters (statistic IDs) | `energy_device_statistics` | Lista ID lub obiektów / ID or object list | `[]` |
+| Zapisane koszty (identyfikatory statystyk) / Saved costs (statistic IDs) | `energy_cost_statistics` | Lista identyfikatorów / ID list | `[]` |
 | Tryb kosztu / Cost mode | `energy_cost_mode` | `auto`, `cost_statistics`, `flat_rate_estimate`, `configured_tariff` | `auto` |
 | Stała stawka za kWh / Flat rate per kWh | `energy_price` | Liczba skończona ≥ 0 / Finite number ≥ 0 | Brak / None |
 | Pokaż pomoc / Show help | `show_help` | `true`, `false` | `true`, tylko Full / Full only |
