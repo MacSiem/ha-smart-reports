@@ -64,8 +64,9 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
         saved.backendAvailable = true;
         if (pristine) { saved.draft = valid ? clone(profile) : undefined; saved._draftBaseline = clone(saved.draft); }
         return true;
-      } catch (_) {
-        if (guard.current(token)) card._sharedTariffReadStatus = 'unconfirmed';
+      } catch (error) {
+        // A refusal is not a failed read: the reader is told whom to ask instead of to try again.
+        if (guard.current(token)) card._sharedTariffReadStatus = ['401', '403', 'unauthorized', 'not_allowed', 'forbidden'].includes(String(error?.code).toLowerCase()) ? 'denied' : 'unconfirmed';
         return false;
       }
     })();
@@ -99,9 +100,9 @@ function createTariffHostV3({ card, kind, createModel, legacyProfile, createSett
     [data-tariff-details]{margin:16px 0;min-width:0;max-width:100%}
     [data-tariff-details]>summary{min-height:44px;display:flex;align-items:center;padding:10px;border:1px solid var(--divider-color,#d8dce5);border-radius:10px;cursor:pointer;overflow-wrap:anywhere}
     [data-tariff-details]>summary:focus-visible{outline:3px solid var(--primary-color,#395fd1);outline-offset:2px}
-    </style>${card._sharedTariffReadStatus === 'unconfirmed' ? `<p role="status">${text('Shared tariff could not be confirmed. Reload explicitly to confirm prices. No tariff cost is guessed.', 'Nie udało się potwierdzić wspólnej taryfy. Wczytaj ponownie, aby potwierdzić ceny. Koszt taryfy nie jest zgadywany.')}</p>` : ''}
+    </style>${card._sharedTariffReadStatus === 'denied' ? `<p role="status">${text('Your account has no access to the shared tariff, so its cost is not shown.', 'Twoje konto nie ma dostępu do wspólnej taryfy, dlatego jej koszt nie jest pokazany.')} ${card._hass?.user?.is_admin === true ? text('Reload the page or sign in again.', 'Odśwież stronę lub zaloguj się ponownie.') : text('Ask an administrator for access.', 'Poproś administratora o dostęp.')}</p>` : ''}${card._sharedTariffReadStatus === 'unconfirmed' ? `<p role="status">${text('The shared tariff could not be confirmed. Reload to confirm the prices. Costs stay empty until then.', 'Nie udało się potwierdzić wspólnej taryfy. Wczytaj ponownie, aby potwierdzić ceny. Do tego czasu koszty są puste.')}</p>` : ''}
     <details data-tariff-details${card._tariffSettingsOpen ? ' open' : ''}><summary>${text('Tariff settings', 'Ustawienia taryfy')}</summary>
-    ${Object.hasOwn(card._config || {}, 'tariff_profile') ? `<p>${text('This card uses its own configured tariff. Shared settings apply to cards using the shared profile.', 'Ta karta używa własnej skonfigurowanej taryfy. Ustawienia współdzielone dotyczą kart korzystających ze wspólnego profilu.')}</p>` : ''}
+    ${Object.hasOwn(card._config || {}, 'tariff_profile') ? `<p>${text('This card has its own tariff. The settings below apply only to cards that use the shared tariff.', 'Ta karta ma własną taryfę. Ustawienia poniżej dotyczą tylko kart, które używają wspólnej taryfy.')}</p>` : ''}
     <div data-tariff-mount></div></details>`;
   };
   const mount = root => {

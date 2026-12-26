@@ -48,13 +48,13 @@ const fixedPeriod = {
 };
 
 for (const [status, text] of [
-  ['loading', 'Loading recorder statistics'],
+  ['loading', 'Loading energy history'],
   ['not_configured', 'Energy is not configured'],
-  ['unsupported', 'Recorder statistics are unavailable'],
-  ['permission_denied', 'cannot read the selected statistics'],
+  ['unsupported', 'Home Assistant does not provide energy history'],
+  ['permission_denied', 'no access to the energy data'],
   ['error', 'Couldn’t load energy statistics'],
-  ['no_data', 'No recorded energy change'],
-  ['partial', 'Partial history'],
+  ['no_data', 'No energy readings'],
+  ['partial', 'Some readings are missing'],
   ['ready', 'Grid import'],
 ]) {
   test(`renders ${status} energy state`, async () => {
@@ -78,9 +78,9 @@ for (const [status, text] of [
 test('zero is rendered differently from no_data', async () => {
   const { card, dom } = await mountCard({ hass: successHass(0), config: explicitConfig() });
   assert.match(card.shadowRoot.textContent, /0\.00\s*kWh/);
-  assert.doesNotMatch(card.shadowRoot.textContent, /No recorded energy change/i);
+  assert.doesNotMatch(card.shadowRoot.textContent, /No energy readings/i);
   card._setEnergyViewState({ status: 'no_data', period: fixedPeriod, total: { value: null }, cost: { value: null }, devices: [], warnings: [] });
-  assert.match(card.shadowRoot.textContent, /No recorded energy change/i);
+  assert.match(card.shadowRoot.textContent, /No energy readings/i);
   assert.doesNotMatch(card.shadowRoot.textContent, /0\.00\s*kWh/);
   card.remove(); dom.window.close();
 });

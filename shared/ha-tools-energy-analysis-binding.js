@@ -34,7 +34,7 @@ function createEnergyAnalysisBindingV53({card, controller, onInvalidate = () => 
       subscriptions.add(unsubscribe);access='ack';return true;
     }).catch(error=>{
       if(current() && error?.code==='unknown_command') {access='probe';return true;}
-      if(current()){stop();failure='analysis_subscription_unavailable';}return false;
+      if(current()){stop();failure=['401','403','unauthorized','not_allowed','forbidden'].includes(String(error?.code).toLowerCase())?'unauthorized':'analysis_subscription_unavailable';}return false;
     });
     return activation;
   };
