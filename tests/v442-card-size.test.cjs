@@ -24,7 +24,8 @@ const SOURCE=fs.readFileSync(path.join(__dirname,'..','src','ha-smart-reports.js
 // add readable text and code; texts are not shortened further at the cost of clarity.
 // 4.4.3: the access messages and plainer texts add about 2.7 kB of readable source; dead code leaves the served card,
 // so it stays about the same size and its budget goes down.
-const SOURCE_BUDGET=705000, SERVED_BUDGET=500500, V8_GOAL=450000;
+// The calendar-specific hint of the small card adds 0.3 kB of readable source.
+const SOURCE_BUDGET=705500, SERVED_BUDGET=500500, V8_GOAL=450000;
 const SERVED=fs.readFileSync(path.join(__dirname,'..','ha-smart-reports.js'));
 
 test('size: the served card is minified within its budget; the 450 000 B goal and why it is not reached',()=>{

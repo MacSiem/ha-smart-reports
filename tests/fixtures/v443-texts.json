@@ -310,5 +310,6 @@
  ["Known legacy usage cost", "Known usage cost (earlier tariff)"],
  ["Znany dawny koszt zużycia", "Znany koszt zużycia (wcześniejsza taryfa)"],
  ["IANA timezone", "Time zone, for example Europe/Warsaw"],
- ["Strefa czasowa IANA", "Strefa czasowa, na przykład Europe/Warsaw"]
+ ["Strefa czasowa IANA", "Strefa czasowa, na przykład Europe/Warsaw"],
+ ["Bytes or source metadata are unconfirmed. Confirm the source and refresh.", "The content or the source description is unconfirmed. Confirm the source and refresh."]
 ]

@@ -11,8 +11,8 @@
       "upstreamCommit": "4ad23115e32e62852fee981382302c939534e476"
     },
     "shared/ha-tools-export.js": {
-      "sourceSha256": "bae4197cb254a7e24affbf90f029833127c5ba09b5b96f876a6fd8112f816a3d",
-      "runtimeSha256": "a2e0c85f7fcf097d602bb37002a1ad14e968ddb69327b95b61c1c7899b0dedfb",
+      "sourceSha256": "0662ebf33add1fd876285633fba36331334ee418b5f6e69c318127855a60f4cb",
+      "runtimeSha256": "e4caed5e1333c0a8b4d3cde476c736b24398cd6b6633e41ebd5cb0b28810c0f7",
       "upstream": "ha-config-auditor/shared/ha-tools-export.js",
       "upstreamCommit": "5a74b10b0beafc820c21e2f28597527006c7ec70"
     },

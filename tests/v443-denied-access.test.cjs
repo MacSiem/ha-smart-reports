@@ -112,3 +112,29 @@ test('control: with access the calendar report shows its numbers',()=>
  using({calendar:true,config:{variant:'full'}},({text})=>assert.match(text,/240[.,]0 kWh/)));
 test('calendar: a failed read is not called a refusal',()=>
  using({deny:['ha_tools_email/energy_analysis'],error:{code:'home_assistant_error',message:'boom'},calendar:true,config:{variant:'full'}},({text})=>{assert.match(text,/Couldn’t load the calendar report/);assert.doesNotMatch(text,ASK.en);}));
+
+// Without HA Tools Email the calendar stays unavailable however long the user waits.
+const CALENDAR_HINT={en:'The calendar report is unavailable. Open the report and choose Selected statistics.',pl:'Raport kalendarzowy jest niedostępny. Otwórz raport i wybierz „Wybrane statystyki”.'};
+const RETRY={en:'Try again in a moment.',pl:'Spróbuj ponownie za chwilę.'};
+const NO_BACKEND=Object.fromEntries(['feature_capabilities','energy_analysis'].map(name=>['ha_tools_email/'+name,()=>{throw {code:'unknown_command',message:'Unknown command.'};}]));
+for(const language of ['en','pl'])for(const variant of ['compact','tile'])test(`calendar without HA Tools Email, ${variant}, ${language}: the hint leads back to a working report`,()=>
+ using({language,config:{variant},answers:NO_BACKEND},async({card,w})=>{
+  const small=()=>card.shadowRoot.querySelector('[data-smart-button] [data-hat-open]');
+  const shown=()=>variant==='tile'?`${visible(small())} ${small().getAttribute('title')||''}`:visible(card.shadowRoot.getElementById('content'));
+  const choose=async key=>{
+   (variant==='tile'?small():card.shadowRoot.querySelector('[data-smart-open]')).click();await settle();
+   const dialog=w.document.querySelector('ha-tools-full-card-dialog-v1'),button=dialog.card.shadowRoot.querySelector(`[data-smart-analysis="${key}"]`);
+   assert.equal(button.textContent,key==='recorded'?(language==='pl'?'Wybrane statystyki':'Selected statistics'):(language==='pl'?'Kalendarz · Energia HA':'Calendar · HA Energy'));
+   button.click();await settle();dialog.close();await settle();
+  };
+  assert.match(shown(),NUMBER);
+  await choose('calendar');
+  assert.ok(shown().includes(CALENDAR_HINT[language]),shown());assert.ok(!shown().includes(RETRY[language]),shown());assert.doesNotMatch(shown(),NUMBER);
+  await choose('recorded');
+  assert.match(shown(),NUMBER);assert.ok(!shown().includes(CALENDAR_HINT[language]),shown());
+ }));
+test('a failed read of the selected statistics still says to try again',async()=>{
+ for(const language of ['en','pl'])for(const variant of ['compact','tile'])await using({language,config:{variant},deny:['recorder/statistics_during_period'],error:{code:'home_assistant_error',message:'boom'}},({text,tip})=>{
+  const all=`${text} ${tip}`;assert.ok(all.includes(RETRY[language]),all);assert.ok(!all.includes(CALENDAR_HINT[language]),all);
+ });
+});
