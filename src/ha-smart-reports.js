@@ -7040,8 +7040,10 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       const heading=document.createElement('h2');heading.textContent=surfaceName;section.append(heading);
       const ready=['ready','partial','no_data'].includes(state.status),snapshot=calendar?state.snapshot:null;
       // 4.4.3 (SR-6): a refusal, a failed read and missing data each have their own words; none of them shows a number.
-      const denied=state.status==='permission_denied'||this._isDenied(state.error),failed=!denied&&(state.status==='error'||state.status==='unavailable'&&calendar);
-      const emptyText=['idle','loading'].includes(state.status)?t('Loading…','Wczytywanie…'):denied?t('No access','Brak dostępu'):failed?t('Couldn’t load data','Nie udało się wczytać danych'):t('No data','Brak danych');
+      // Compact and Tile keep a refusal while the same account reads the same report again.
+      const wait=/idle|loading/.test(state.status),who=calendar+this._measurementBinding?.user,held=this._no||={};
+      const denied=held[who]=wait&&held[who]&&this._config.variant!=='button'||state.status==='permission_denied'||this._isDenied(state.error),failed=!denied&&(state.status==='error'||state.status==='unavailable'&&calendar);
+      const emptyText=denied?t('No access','Brak dostępu'):wait?t('Loading…','Wczytywanie…'):failed?t('Couldn’t load data','Nie udało się wczytać danych'):t('No data','Brak danych');
       // Waiting does not bring a missing calendar report back; the way out is the other report.
       const failedHint=calendar?t('The calendar report is unavailable. Open the report and choose Selected statistics.','Raport kalendarzowy jest niedostępny. Otwórz raport i wybierz „Wybrane statystyki”.'):t('Try again in a moment.','Spróbuj ponownie za chwilę.');
       const emptyTip=denied?this._deniedText(calendar?'calendar':'energy'):failed?`${emptyText}. ${failedHint}`:'';
@@ -7083,7 +7085,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         container.replaceChildren();this._syncVariantChrome();this._renderButtonV44();return;
       }
       const status=document.createElement('p');status.className='smart-simple-status';status.setAttribute('role','status');
-      status.textContent=ready?periodText+(state.status==='no_data'?` · ${emptyText}`:''):['idle','loading'].includes(state.status)?t('Loading report…','Wczytywanie raportu…'):emptyTip?emptyText:t('Report data unavailable','Dane raportu niedostępne');section.append(status);
+      status.textContent=ready?periodText+(state.status==='no_data'?` · ${emptyText}`:''):emptyTip?emptyText:wait?t('Loading report…','Wczytywanie raportu…'):t('Report data unavailable','Dane raportu niedostępne');section.append(status);
       const primary=document.createElement('strong');primary.dataset.smartImport='';primary.textContent=format(energy,'kWh');section.append(primary);
       const costLine=document.createElement('span');costLine.dataset.smartCost='';costLine.textContent=number(cost)===null?this._t('Cost unavailable'):`${calendar?t('Period cost','Koszt okresu'):this._t(state.cost?.method==='flat_rate_estimate'?'Estimated cost':'Actual cost')}: ${format(cost,currency)}`;
       if(this._config.variant==='tile'){
