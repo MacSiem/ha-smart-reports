@@ -7093,7 +7093,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
         let tone=ready&&(number(energy)!==null||number(cost)!==null)?'ok':'idle';
         let tooltip=`${periodText}: ${[format(energy,'kWh'),number(cost)===null?'':format(cost,currency)].filter(Boolean).join(' · ')}`;
         // When the own reading has no total, show today's HA Tools Email energy, as the button does.
-        const index=smartEnergyEntitiesV44(this._hass),line=number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
+        const index=smartEnergyEntitiesV44(this._hass),line=!denied&&number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
         this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
         if(line&&line.state!=='idle'&&line.kwhText){lead=line.kwhText;rest=line.costText;tone=line.state;tooltip=`${this._t('Today')}: ${[line.value,line.secondary].filter(Boolean).join(' · ')} · HA Tools Email`;}
         // A narrow tile keeps only the kWh part; the cost is a separate part, so the text is never cut.
@@ -7106,7 +7106,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
       }
       else{
         // 4.4.0: without its own total the compact headline shows today's HA Tools Email values, labelled as today.
-        const index=this._config.variant==='compact'?smartEnergyEntitiesV44(this._hass):null,line=number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
+        const index=this._config.variant==='compact'?smartEnergyEntitiesV44(this._hass):null,line=!denied&&number(energy)===null&&index?.any?smartEntitySummaryV44(this._hass,index):null;
         this._tileEntityKeyV44=line?this._entityStateKeyV44(index):undefined;
         if(line&&line.state!=='idle'&&(line.kwhText||line.costText)){
           status.textContent=this._t('Today');primary.textContent=line.kwhText||'—';

@@ -7,6 +7,7 @@ All notable changes to **Smart Reports** are documented here.
 **Fixed**
 
 - When Home Assistant refuses energy data to a household member, the card now says so and whom to ask: "Your account has no access to the energy data. … Ask an administrator for access." (Polish: "Twoje konto nie ma dostępu do danych o energii. … Poproś administratora o dostęp."). Button and Tile say **No access** (**Brak dostępu**) with the full text in the tooltip, instead of "No data". The calendar report and the shared tariff have their own message.
+- Compact and Tile no longer show today's HA Tools Email values in place of a refused report. A Button showing today's use from those entities keeps showing it, because Home Assistant shares them with this account; open the report window to see the refusal.
 - The card no longer shows "Recorded cost 0.00 PLN" when no energy could be read. The cost is then **unavailable**.
 - No access, a failed read and missing data now each have their own message, also in Compact, Tile and Button. When the calendar report is unavailable, Compact says to go back to Selected statistics.
 - When the saved costs could not be looked up, the report says so instead of claiming that none are selected.

@@ -13,7 +13,7 @@ const settle=async()=>{for(let i=0;i<24;i++)await delay(4);};
 const visible=node=>{let out='';const walk=e=>{if(e.nodeType===3){out+=e.data+' ';return;}if(e.nodeName==='STYLE'||e.hidden)return;for(const c of e.childNodes)walk(c);if(e.shadowRoot)walk(e.shadowRoot);};walk(node);return out.replace(/\s+/g,' ').trim();};
 
 // deny: list of command types, 'prior' (the earlier period only), or 'subscribe'.
-async function mount({deny=[],error={code:'unauthorized',message:'Unauthorized'},config={},language='en',admin=false,calendar=false,empty=false,answers={}}={}){
+async function mount({deny=[],error={code:'unauthorized',message:'Unauthorized'},config={},language='en',admin=false,calendar=false,empty=false,answers={},tools=false}={}){
  const refused=type=>deny.includes(type);let first=null;
  const ok={
   'energy/get_prefs':()=>({energy_sources:[{type:'grid',flow_from:[{stat_energy_from:'sensor.g',stat_cost:refused('energy/info')?null:'sensor.c'}],flow_to:[]}],device_consumption:[{stat_consumption:'sensor.d'}]}),
@@ -29,6 +29,7 @@ async function mount({deny=[],error={code:'unauthorized',message:'Unauthorized'}
  const hass=makeHass({timeZone:'UTC',deferred});
  hass.language=language;hass.locale={language,number_format:'language',time_format:'24'};
  hass.user={id:'u1',name:'User',is_admin:admin,is_active:true};
+ if(tools)Object.assign(hass,toolsHass());
  hass.connection={connected:true,subscribeMessage:async()=>{if(refused('subscribe'))throw error;return()=>{};}};
  const dom=loadRuntime(),w=dom.window,card=w.document.createElement('ha-smart-reports');
  card._refreshThrottleMs=1e9;card._now=()=>new Date(FIXED_NOW);
@@ -137,4 +138,83 @@ test('a failed read of the selected statistics still says to try again',async()=
  for(const language of ['en','pl'])for(const variant of ['compact','tile'])await using({language,config:{variant},deny:['recorder/statistics_during_period'],error:{code:'home_assistant_error',message:'boom'}},({text,tip})=>{
   const all=`${text} ${tip}`;assert.ok(all.includes(RETRY[language]),all);assert.ok(!all.includes(CALENDAR_HINT[language]),all);
  });
+});
+
+// HA Tools Email keeps today's energy, cost and tariff as entities. In Compact and Tile they never stand in for a
+// refused report. A Button with these entities reads no report, so it keeps showing what HA shares with the account.
+function toolsHass(kwh='14.2',cost='7.10'){
+ const entities={},states={};
+ for(const [key,state,attributes] of [['energy_today',kwh,{unit_of_measurement:'kWh'}],['energy_today_cost',cost,{unit_of_measurement:'PLN'}],['energy_zone','night',{label:'Noc',classification:'cheap'}]]){
+  const id='sensor.ha_tools_'+key;entities[id]={entity_id:id,platform:'ha_tools_email',translation_key:key};states[id]={entity_id:id,state,attributes};
+ }
+ return {entities,states};
+}
+const SIZES=['compact','tile','button'];
+const TODAY=/14[.,]2[\d]*\s*kWh/;
+const SHORT={en:'No access',pl:'Brak dostępu'};
+const WHAT={calendar:{en:/no access to the calendar report/,pl:/nie ma dostępu do raportu kalendarzowego/},recorded:{en:/no access to the energy data/,pl:/nie ma dostępu do danych o energii/}};
+function read(view,variant){
+ const root=view.card.shadowRoot,small=variant==='compact'?null:root.querySelector('[data-smart-button] [data-hat-open]');
+ const node=small||root.getElementById('content');
+ const tip=small?`${small.getAttribute('title')||''} | ${small.getAttribute('aria-description')||''}`:[...node.querySelectorAll('[title]')].map(e=>e.title).join(' ');
+ return {text:visible(node),tip,label:small?.getAttribute('aria-label')||''};
+}
+async function inDialog(view,variant,mode){
+ const root=view.card.shadowRoot;
+ root.querySelector(variant==='compact'?'[data-smart-open]':'[data-hat-open]').click();await settle();
+ const dialog=view.w.document.querySelector('ha-tools-full-card-dialog-v1');
+ if(mode){dialog.card.shadowRoot.querySelector(`[data-smart-analysis="${mode}"]`).click();await settle();}
+ const shown=visible(dialog.card.shadowRoot.getElementById('content'));
+ dialog.close();await settle();
+ return shown;
+}
+async function changeStates(view){view.card.hass={...view.hass,...toolsHass('15.9','8.20')};await settle();}
+function assertDenied(view,variant,language,kind){
+ const {text,tip,label}=read(view,variant),all=`${text} | ${tip} | ${label}`;
+ assert.doesNotMatch(all,NUMBER,`${variant}: ${all}`);
+ if(variant==='compact'){assert.match(text,WHAT[kind][language]);assert.match(text,ASK[language]);return;}
+ assert.ok(text.includes(SHORT[language]),`${variant}: ${text}`);
+ const small=view.card.shadowRoot.querySelector('[data-hat-open]');
+ for(const name of ['title','aria-description']){assert.match(small.getAttribute(name)||'',WHAT[kind][language],`${variant} ${name}`);assert.match(small.getAttribute(name)||'',ASK[language]);}
+}
+const OWN=['compact','tile'];
+for(const language of ['en','pl'])for(const variant of OWN)test(`HA Tools Email entities, ${variant}, ${language}: a refused calendar report hides today's values until another report is chosen`,()=>
+ using({tools:true,language,config:{variant},deny:['ha_tools_email/energy_analysis']},async view=>{
+  await inDialog(view,variant,'calendar');assertDenied(view,variant,language,'calendar');
+  await changeStates(view);assertDenied(view,variant,language,'calendar');
+  await inDialog(view,variant,'recorded');
+  const {text,tip}=read(view,variant);assert.match(`${text} ${tip}`,NUMBER,`${variant}: ${text}`);assert.ok(!text.includes(SHORT[language]),text);assert.doesNotMatch(`${text} ${tip}`,ASK[language]);
+ }));
+for(const language of ['en','pl'])for(const variant of OWN)test(`HA Tools Email entities, ${variant}, ${language}: refused saved history hides today's values until access returns`,async()=>{
+ const deny=['recorder/statistics_during_period'];
+ await using({tools:true,language,config:{variant},deny},async view=>{
+  assertDenied(view,variant,language,'recorded');
+  await changeStates(view);assertDenied(view,variant,language,'recorded');
+  deny.length=0;
+  view.card._scheduleRefresh(true);await settle();
+  const {text,tip}=read(view,variant);assert.match(`${text} ${tip}`,NUMBER,`${variant}: ${text}`);assert.doesNotMatch(`${text} ${tip}`,ASK[language]);
+ });
+});
+for(const language of ['en','pl'])for(const [kind,command,mode] of [['calendar','ha_tools_email/energy_analysis','calendar'],['recorded','recorder/statistics_during_period']])
+ test(`HA Tools Email entities, button, ${language}: a refused ${kind} report is shown in the window; the button keeps the entity values only`,()=>
+  using({tools:true,language,config:{variant:'button'},deny:[command]},async view=>{
+   const before=read(view,'button');assert.match(before.text,TODAY);
+   const report=await inDialog(view,'button',mode);
+   assert.match(report,WHAT[kind][language]);assert.match(report,ASK[language]);
+   assert.deepEqual(read(view,'button'),before,'nothing from the refused report reaches the button or its tooltip');
+   await changeStates(view);
+   const {text,tip,label}=read(view,'button'),all=`${text} | ${tip} | ${label}`;
+   assert.match(text,/15[.,]9[\d]*\s*kWh/);assert.ok(!all.includes(SHORT[language]),all);assert.doesNotMatch(all,WHAT[kind][language]);
+  }));
+for(const language of ['en','pl'])test(`control, ${language}: a button without entities still says it has no access`,async()=>{
+ await using({language,config:{variant:'button'},deny:['recorder/statistics_during_period']},async view=>{assertDenied(view,'button',language,'recorded');});
+});
+for(const variant of SIZES)test(`HA Tools Email entities, ${variant}: without a refusal today's values stay, also with no data and a failed read`,async()=>{
+ for(const options of [{empty:true},{deny:['recorder/statistics_during_period'],error:{code:'home_assistant_error',message:'boom'}}])
+  await using({...options,tools:true,config:{variant}},async view=>{
+   const shown=()=>{const {text,tip}=read(view,variant);return `${text} ${tip}`;};
+   assert.match(shown(),TODAY);
+   await inDialog(view,variant);assert.match(shown(),TODAY);assert.doesNotMatch(shown(),ASK.en);
+   await changeStates(view);assert.match(shown(),/15[.,]9[\d]*\s*kWh/);
+  });
 });

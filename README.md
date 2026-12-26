@@ -346,7 +346,9 @@ readback. Dashboard card YAML remains separate from saved tariff settings.
 ## Access and household users
 
 When Home Assistant refuses the data to an account, the card says **Your account has no access to the energy
-data** and whom to ask, in every size, and shows no energy, cost or sum.
+data** and whom to ask, and shows no energy, cost or sum. This applies to every size with one exception: a
+Button showing today's use from HA Tools Email entities keeps showing it, because Home Assistant shares those
+entities with this account; open the report window to see the refusal.
 
 Selected statistics use Home Assistant's Recorder permissions. The
 `show_energy`, `show_automations` and `show_system` options control presentation;

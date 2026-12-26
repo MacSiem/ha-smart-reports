@@ -130,7 +130,7 @@ Starszy alias `compact: true` wybiera Compact, jeżeli nie podano poprawnego `va
 
 ## Dostęp i świadomy eksport
 
-Gdy Home Assistant odmawia kontu dostępu do danych, karta w każdym rozmiarze informuje: **Twoje konto nie ma dostępu do danych o energii. Zużycie i koszty są ukryte, bo Home Assistant odmówił ich pokazania. Poproś administratora o dostęp.** Button i Tile pokazują **Brak dostępu** z pełnym tekstem w podpowiedzi. Karta nie pokazuje wtedy energii, kosztu ani sumy.
+Gdy Home Assistant odmawia kontu dostępu do danych, karta informuje: **Twoje konto nie ma dostępu do danych o energii. Zużycie i koszty są ukryte, bo Home Assistant odmówił ich pokazania. Poproś administratora o dostęp.** Button i Tile pokazują **Brak dostępu** z pełnym tekstem w podpowiedzi. Karta nie pokazuje wtedy energii, kosztu ani sumy. Dotyczy to każdego rozmiaru z jednym wyjątkiem: Button pokazujący dzisiejsze zużycie z encji HA Tools Email nadal je pokazuje, bo to encje, które Home Assistant udostępnia temu kontu; odmowę raportu widać po otwarciu okna.
 
 Administrator może zarządzać polityką **Dostęp do funkcji HA Tools** w ustawieniach. Domownik może czytać kalendarz i zapisywać jego lokalny eksport, jeśli pozwala bieżąca polityka oraz uprawnienia HA do źródeł. Nie otrzymuje przez to prawa do zmiany polityki, taryf ani wysyłania poczty. Ukrycie zakładki przez `show_energy: false` jest ustawieniem prezentacji, a nie serwerowym ACL.
 
